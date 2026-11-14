@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // 管理者の一覧（本人が自分の分だけ読める。アプリからは書き込み不可）
+    match /admins/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // 配信された問題（読むのはログイン中の全員、書くのは管理者のみ）
+    match /categories/{catId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+      match /items/{itemId} {
+        allow read: if signedIn();
+        allow write: if isAdmin();
+      }
+    }
+
+    // 利用者ごとのデータ（学習記録・マイ問題集）。本人だけ読み書きできる
+    match /users/{userId}/{document=**} {
+      allow read, write: if signedIn() && request.auth.uid == userId;
+    }
+  }
+}

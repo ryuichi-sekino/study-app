@@ -1,12 +1,14 @@
 import { db } from "./firebase.js";
 import { requireLogin } from "./guard.js";
 import { getProgressMap, keyOf, saveSession, shuffle } from "./store.js";
+import { listDecks } from "./mystore.js";
 import {
   collection, getDocs, query, where
 } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
 
 const $ = (id) => document.getElementById(id);
 const catList = $("catList");
+const myCatList = $("myCatList");
 const message = $("message");
 const startBtn = $("startBtn");
 const shuffleEl = $("shuffle");
@@ -15,7 +17,8 @@ const shuffleEl = $("shuffle");
 const mode = new URLSearchParams(location.search).get("mode") === "quiz" ? "quiz" : "card";
 const unit = mode === "card" ? "枚" : "問";
 let user = null;
-let cats = new Map();       // catId → カテゴリ情報
+let cats = new Map();       // catId → カテゴリ情報（mine: true は自分の問題集）
+const preselect = new URLSearchParams(location.search).get("cat"); // 最初から選んでおくカテゴリ
 let progress = new Map();   // key → 学習記録
 let filter = "all";         // all / review / marked
 let direction = "front";    // front / back
@@ -48,12 +51,14 @@ async function main() {
   startBtn.addEventListener("click", start);
 
   user = await requireLogin();
-  const [catSnap, prog] = await Promise.all([
+  const [catSnap, myDecks, prog] = await Promise.all([
     getDocs(query(collection(db, "categories"), where("type", "==", mode))),
+    listDecks(user.uid, mode),
     getProgressMap(user.uid)
   ]);
   progress = prog;
   catSnap.forEach((d) => cats.set(d.id, d.data()));
+  myDecks.forEach((d) => cats.set(d.id, { ...d, mine: true }));
 
   renderCategories();
   updateStart();
@@ -86,55 +91,72 @@ function statsOf(catId) {
 
 function renderCategories() {
   catList.innerHTML = "";
-  if (cats.size === 0) {
+  myCatList.innerHTML = "";
+
+  const all = [...cats];
+  const shared = all.filter(([, c]) => !c.mine).sort((a, b) => a[1].name.localeCompare(b[1].name, "ja"));
+  const mine = all.filter(([, c]) => c.mine && (c.count || 0) > 0);
+
+  // 最初に選んでおくカテゴリ（指定がなければ一覧の先頭）
+  const first = (preselect && cats.has(preselect)) ? preselect : (shared[0] || mine[0])?.[0];
+
+  $("sharedLabel").classList.toggle("hidden", shared.length === 0 && mine.length > 0);
+  catList.classList.toggle("hidden", shared.length === 0 && mine.length > 0);
+  $("myLabel").classList.toggle("hidden", mine.length === 0);
+  myCatList.classList.toggle("hidden", mine.length === 0);
+
+  if (shared.length === 0 && mine.length === 0) {
     const p = document.createElement("p");
     p.className = "sub";
     p.style.padding = "18px 16px";
-    p.textContent = "カテゴリがありません。管理者にExcelの取り込みを依頼してください。";
+    p.textContent = "カテゴリがありません。管理者にExcelの取り込みを依頼するか、マイ問題集で問題を作成してください。";
     catList.appendChild(p);
     return;
   }
 
-  const sorted = [...cats].sort((a, b) => a[1].name.localeCompare(b[1].name, "ja"));
-  sorted.forEach(([catId, cat], i) => {
-    const s = statsOf(catId);
-
-    const label = document.createElement("label");
-    label.className = "check-row";
-
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.value = catId;
-    input.checked = i === 0;
-    input.addEventListener("change", updateStart);
-
-    const mark = document.createElement("span");
-    mark.className = "checkmark";
-    mark.setAttribute("aria-hidden", "true");
-    mark.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
-
-    const texts = document.createElement("span");
-    texts.className = "texts";
-    const name = document.createElement("span");
-    name.className = "name";
-    name.textContent = cat.name;
-    const info = document.createElement("span");
-    info.className = "caption";
-    info.textContent = s.total
-      ? `正答率 ${s.rate}% ・ 復習 ${s.review} ・ 栞 ${s.marked}`
-      : (s.marked ? `まだ学習していません ・ 栞 ${s.marked}` : "まだ学習していません");
-    texts.append(name, info);
-
-    const num = document.createElement("span");
-    num.className = "num";
-    num.textContent = cat.count ?? "";
-
-    label.append(input, mark, texts, num);
-    catList.appendChild(label);
-  });
+  shared.forEach(([catId, cat]) => catList.appendChild(makeRow(catId, cat, catId === first)));
+  mine.forEach(([catId, cat]) => myCatList.appendChild(makeRow(catId, cat, catId === first)));
 }
 
-const selectedCats = () => [...catList.querySelectorAll("input:checked")].map((i) => i.value);
+function makeRow(catId, cat, checked) {
+  const s = statsOf(catId);
+
+  const label = document.createElement("label");
+  label.className = "check-row";
+
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.value = catId;
+  input.checked = checked;
+  input.addEventListener("change", updateStart);
+
+  const mark = document.createElement("span");
+  mark.className = "checkmark";
+  mark.setAttribute("aria-hidden", "true");
+  mark.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
+
+  const texts = document.createElement("span");
+  texts.className = "texts";
+  const name = document.createElement("span");
+  name.className = "name";
+  name.textContent = cat.name;
+  const info = document.createElement("span");
+  info.className = "caption";
+  info.textContent = s.total
+    ? `正答率 ${s.rate}% ・ 復習 ${s.review} ・ 栞 ${s.marked}`
+    : (s.marked ? `まだ学習していません ・ 栞 ${s.marked}` : "まだ学習していません");
+  texts.append(name, info);
+
+  const num = document.createElement("span");
+  num.className = "num";
+  num.textContent = cat.count ?? "";
+
+  label.append(input, mark, texts, num);
+  return label;
+}
+
+const selectedCats = () =>
+  [...document.querySelectorAll("#catList input:checked, #myCatList input:checked")].map((i) => i.value);
 
 // ---------- スタートボタンの表示（出題数） ----------
 function availableCount(selected) {
@@ -183,7 +205,10 @@ async function start() {
     const pools = {}; // 4択の誤答自動生成用（カテゴリ内の全正解）
 
     for (const catId of selected) {
-      const snap = await getDocs(collection(db, "categories", catId, "items"));
+      const itemsRef = cats.get(catId).mine
+        ? collection(db, "users", user.uid, "myCategories", catId, "items")
+        : collection(db, "categories", catId, "items");
+      const snap = await getDocs(itemsRef);
       const list = [];
       snap.forEach((d) => {
         const p = progress.get(keyOf(catId, d.id)) || {};

@@ -23,10 +23,15 @@
       <h1 id="title" class="large-title">出題設定</h1>
     </header>
 
-    <p class="section-label">カテゴリ</p>
+    <p id="sharedLabel" class="section-label">配信された問題</p>
     <div id="catList" class="group">
       <p class="sub" style="padding:18px 16px;">読み込み中…</p>
     </div>
+
+    <p id="myLabel" class="section-label with-icon hidden" style="margin-top:12px;">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3z"></path></svg>自分の問題
+    </p>
+    <div id="myCatList" class="group hidden"></div>
 
     <p class="section-label" style="margin-top:12px;">出題方法</p>
     <div class="card" style="padding:14px 16px;display:flex;flex-direction:column;gap:14px;">

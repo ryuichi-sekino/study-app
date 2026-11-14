@@ -148,7 +148,7 @@ async function deleteCategory(cat, btn) {
 }
 
 const text = (v) => String(v ?? "").trim();
-const normKey = (k) => String(k).replace(/[\s\u3000]/g, ""); // 見出しの空白（全角含む）を除去
+const normKey = (k) => String(k).replace(/[\s　]/g, ""); // 見出しの空白（全角含む）を除去
 
 // 文字列から安定したIDを作る（16文字の英数字。どの環境でも同じ結果になる）
 function makeId(source) {

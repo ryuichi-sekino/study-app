@@ -15,10 +15,22 @@ const tabSignup = document.getElementById("tabSignup");
 
 let mode = "login"; // "login" or "signup"
 
-// すでにログイン済みならホームへ
-onAuthStateChanged(auth, (user) => {
+// すでにログイン済みならホームへ（ページを開いたときの1回だけ確認）
+const unsubscribe = onAuthStateChanged(auth, (user) => {
+  unsubscribe();
   if (user) location.replace("home.html");
 });
+
+// ブラウザのパスワード保存機能に、ログイン情報を伝える（対応ブラウザのみ）
+async function storeCredential() {
+  if (!window.PasswordCredential || !navigator.credentials) return;
+  try {
+    const cred = new PasswordCredential({ id: email.value, password: password.value });
+    await navigator.credentials.store(cred);
+  } catch {
+    /* 保存されなくてもログインには影響しない */
+  }
+}
 
 function setMode(next) {
   mode = next;
@@ -64,6 +76,7 @@ form.addEventListener("submit", async (e) => {
     } else {
       await createUserWithEmailAndPassword(auth, email.value, password.value);
     }
+    await storeCredential();
     location.replace("home.html");
   } catch (err) {
     error.textContent = toMessage(err.code);
