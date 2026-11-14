@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F5F5F7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="学習アプリ">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <title>4択問題 | 学習アプリ</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="container">
+    <header class="study-header" style="padding-top:12px;">
+      <a href="home.html" class="circle-btn" aria-label="中断してホームへ（続きは保存されます）">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+      </a>
+      <div class="meta">
+        <div class="meta-row"><span id="catName"></span><span id="counter"></span></div>
+        <div class="progress"><div id="bar"></div></div>
+      </div>
+      <button id="markBtn" class="icon-btn" type="button" aria-label="栞をつける" aria-pressed="false">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M18 21l-6-4.5L6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"></path></svg>
+      </button>
+    </header>
+
+    <section style="padding:8px 4px 4px;display:flex;flex-direction:column;gap:8px;">
+      <p id="qNo" class="eyebrow" style="color:var(--blue);"></p>
+      <p id="question" class="question"></p>
+    </section>
+
+    <div id="choices" class="group" role="group" aria-label="選択肢"></div>
+
+    <section id="explainBox" class="card hidden" style="display:flex;flex-direction:column;gap:6px;">
+      <p class="eyebrow">解説</p>
+      <p id="explainText" style="margin:0;font-size:15px;line-height:1.7;white-space:pre-wrap;"></p>
+    </section>
+
+    <button id="nextBtn" class="btn btn-primary push-bottom sticky-bottom hidden" type="button">次の問題へ</button>
+  </main>
+
+  <script type="module" src="js/quiz.js"></script>
+</body>
+</html>

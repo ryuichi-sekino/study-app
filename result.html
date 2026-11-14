@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F5F5F7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="学習アプリ">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <title>結果 | 学習アプリ</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="container">
+    <header style="padding-top:12px;">
+      <h1 class="large-title">結果</h1>
+    </header>
+
+    <section class="card result-hero">
+      <p class="eyebrow">正答率</p>
+      <p id="rate" class="result-rate">--<small>%</small></p>
+      <p id="summary" style="margin:0;font-size:15px;"></p>
+    </section>
+
+    <p id="wrongTitle" class="section-label"></p>
+    <div id="wrongList" class="group"></div>
+
+    <div class="push-bottom" style="display:flex;flex-direction:column;gap:12px;">
+      <button id="retryBtn" class="btn btn-primary" type="button">復習する問題だけもう一度</button>
+      <a href="home.html" class="btn btn-secondary">ホームへ戻る</a>
+    </div>
+  </main>
+
+  <script type="module" src="js/result.js"></script>
+</body>
+</html>
