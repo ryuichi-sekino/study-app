@@ -32,6 +32,7 @@
     <section style="padding:8px 4px 4px;display:flex;flex-direction:column;gap:8px;">
       <p id="qNo" class="eyebrow" style="color:var(--blue);"></p>
       <p id="question" class="question"></p>
+      <p id="multiHint" class="multi-hint hidden"></p>
     </section>
 
     <div id="choices" class="group" role="group" aria-label="選択肢"></div>
@@ -41,6 +42,7 @@
       <p id="explainText" style="margin:0;font-size:15px;line-height:1.7;white-space:pre-wrap;"></p>
     </section>
 
+    <button id="submitBtn" class="btn btn-primary push-bottom sticky-bottom hidden" type="button" disabled>回答する</button>
     <button id="nextBtn" class="btn btn-primary push-bottom sticky-bottom hidden" type="button">次の問題へ</button>
   </main>
 

@@ -92,6 +92,8 @@
         </div>
       </div>
 
+      <p id="itemErrorCard" class="field-error hidden" role="alert"></p>
+
       <!-- 4択 -->
       <div id="quizForm" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
         <div class="form-group">
@@ -100,25 +102,14 @@
             <textarea id="fQuestion" rows="3" placeholder="問題文を入力" data-autofocus></textarea>
           </div>
         </div>
-        <div class="form-group">
-          <div class="f-line correct" data-field="answer">
-            <span class="dot ok" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
-            <input id="fAnswer" type="text" placeholder="正解の選択肢" aria-label="正解" autocomplete="off">
-            <span class="f-tag">正解</span>
-          </div>
-          <div class="f-line" data-field="wrong">
-            <span class="dot" aria-hidden="true"></span>
-            <input id="fWrong1" type="text" placeholder="不正解の選択肢" aria-label="不正解1" autocomplete="off">
-          </div>
-          <div class="f-line" data-field="wrong">
-            <span class="dot opt" aria-hidden="true"></span>
-            <input id="fWrong2" type="text" placeholder="不正解の選択肢（任意）" aria-label="不正解2" autocomplete="off">
-          </div>
-          <div class="f-line" data-field="wrong">
-            <span class="dot opt" aria-hidden="true"></span>
-            <input id="fWrong3" type="text" placeholder="不正解の選択肢（任意）" aria-label="不正解3" autocomplete="off">
-          </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <p class="form-note" style="margin:0 6px;">選択肢（左の○をタップで正解。複数選べます）</p>
+          <div id="choiceList" class="form-group" data-field="choices" role="group" aria-label="選択肢"></div>
+          <button id="addChoiceBtn" class="add-choice" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>選択肢を追加
+          </button>
         </div>
+        <p id="itemError" class="field-error hidden" role="alert" style="margin-top:-4px;"></p>
         <div class="form-group">
           <div class="f-block">
             <label for="fExplanation">解説（任意）</label>
@@ -126,8 +117,6 @@
           </div>
         </div>
       </div>
-
-      <p id="itemError" class="field-error hidden" role="alert"></p>
 
       <label id="continueRow" class="switch-row switch-card">
         続けて追加する

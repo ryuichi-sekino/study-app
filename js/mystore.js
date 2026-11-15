@@ -83,16 +83,27 @@ export async function listItems(uid, catId) {
   return list;
 }
 
+export const MAX_CHOICES = 8; // 選択肢の上限
+export const MIN_CHOICES = 2; // 選択肢の下限
+
+// 保存済みの問題から正解の一覧を取り出す（以前の形式 answer だけの問題にも対応）
+export const answersOf = (it) => (it.answers?.length ? it.answers : (it.answer ? [it.answer] : []));
+
 // 入力内容を保存用の形にそろえる
+//  4択：choices = [{ text, correct }]（空欄の選択肢は捨てる）
 export function normalizeItem(type, input) {
   if (type === "card") {
     return { word: clean(input.word), meaning: clean(input.meaning) };
   }
-  const wrong = (input.wrong || []).map(clean).filter(Boolean);
+  const choices = (input.choices || [])
+    .map((c) => ({ text: clean(c.text), correct: !!c.correct }))
+    .filter((c) => c.text);
+  const answers = choices.filter((c) => c.correct).map((c) => c.text);
   return {
     question: clean(input.question),
-    answer: clean(input.answer),
-    wrong: [...new Set(wrong)],
+    answer: answers[0] ?? "",   // 以前の形式・結果画面との互換用
+    answers,
+    wrong: choices.filter((c) => !c.correct).map((c) => c.text),
     explanation: clean(input.explanation)
   };
 }
@@ -103,12 +114,14 @@ export function validateItem(type, data) {
   if (type === "card") {
     if (!data.word) errors.word = "単語を入力してください";
     if (!data.meaning) errors.meaning = "意味を入力してください";
-  } else {
-    if (!data.question) errors.question = "問題文を入力してください";
-    if (!data.answer) errors.answer = "正解を入力してください";
-    if (data.wrong.length === 0) errors.wrong = "不正解の選択肢を1つ以上入力してください";
-    else if (data.wrong.includes(data.answer)) errors.wrong = "正解と同じ選択肢があります";
+    return errors;
   }
+  if (!data.question) errors.question = "問題文を入力してください";
+  const all = [...data.answers, ...data.wrong];
+  if (all.length < MIN_CHOICES) errors.choices = `選択肢を${MIN_CHOICES}つ以上入力してください`;
+  else if (data.answers.length === 0) errors.choices = "正解の選択肢を1つ以上選んでください（左の○をタップ）";
+  else if (data.wrong.length === 0) errors.choices = "すべてが正解になっています。不正解の選択肢を1つ以上入れてください";
+  else if (new Set(all).size !== all.length) errors.choices = "同じ内容の選択肢があります";
   return errors;
 }
 

@@ -2,7 +2,8 @@ import { requireLogin } from "./guard.js";
 import { getProgressMap, keyOf } from "./store.js";
 import {
   getDeck, listItems, renameDeck, deleteDeck,
-  addItem, updateItem, deleteItems, normalizeItem, validateItem, clean
+  addItem, updateItem, deleteItems, normalizeItem, validateItem, clean,
+  answersOf, MAX_CHOICES, MIN_CHOICES
 } from "./mystore.js";
 import {
   openSheet, closeSheet, setupSheet, confirmSheet, attachSwipe, closeSwipe, setupMenu, toast
@@ -17,6 +18,7 @@ const renameSheet = $("renameSheet");
 
 const ICON_TRASH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg>';
 const ICON_CHEVRON = '<svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>';
+const ICON_X = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
 const ICON_CHECK = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
 
 // ---------- 状態（先に定義） ----------
@@ -64,6 +66,12 @@ async function main() {
   $("itemDelete").addEventListener("click", () => editingItem && removeItems([editingItem.id], true));
   setupSheet(itemSheet, cancelItemSheet);
   itemSheet.addEventListener("input", () => { dirty = true; });
+  $("addChoiceBtn").addEventListener("click", () => {
+    addChoiceRow("", false);
+    dirty = true;
+    const inputs = $("choiceList").querySelectorAll("input");
+    inputs[inputs.length - 1].focus();
+  });
 
   // 名前変更シート
   $("renameCancel").addEventListener("click", () => closeSheet(renameSheet));
@@ -134,6 +142,9 @@ function renderList() {
     const tags = rowBtn.querySelector(".tags");
     if (p.bookmarked) tags.insertAdjacentHTML("beforeend", '<span class="tag-mark">栞</span>');
     if (p.lastResult === "ng") tags.insertAdjacentHTML("beforeend", '<span class="tag-review">復習</span>');
+    if (deck.type === "quiz" && answersOf(it).length > 1) {
+      tags.insertAdjacentHTML("beforeend", `<span class="tag-multi">正解${answersOf(it).length}つ</span>`);
+    }
     if (!tags.children.length) tags.remove();
 
     if (selectMode) {
@@ -261,25 +272,79 @@ function fillForm(it) {
   if (deck.type === "card") {
     $("fWord").value = it?.word ?? "";
     $("fMeaning").value = it?.meaning ?? "";
-  } else {
-    $("fQuestion").value = it?.question ?? "";
-    $("fAnswer").value = it?.answer ?? "";
-    const w = it?.wrong ?? [];
-    $("fWrong1").value = w[0] ?? "";
-    $("fWrong2").value = w[1] ?? "";
-    $("fWrong3").value = w[2] ?? "";
-    $("fExplanation").value = it?.explanation ?? "";
+    return;
   }
+  $("fQuestion").value = it?.question ?? "";
+  $("fExplanation").value = it?.explanation ?? "";
+  $("choiceList").innerHTML = "";
+  if (it) {
+    answersOf(it).forEach((t) => addChoiceRow(t, true));
+    (it.wrong ?? []).forEach((t) => addChoiceRow(t, false));
+  }
+  // 新規は4行（1行目を正解）。少ないときは最低数まで空欄を足す
+  const want = it ? MIN_CHOICES : 4;
+  while ($("choiceList").children.length < want) {
+    addChoiceRow("", !it && $("choiceList").children.length === 0);
+  }
+  updateChoiceUI();
+}
+
+// ---------- 選択肢の行 ----------
+function addChoiceRow(text, correct) {
+  const list = $("choiceList");
+  if (list.children.length >= MAX_CHOICES) return;
+
+  const row = document.createElement("div");
+  row.className = "f-line choice-edit";
+  row.innerHTML = `
+    <button type="button" class="dot dot-toggle" role="switch" aria-checked="false" aria-label="正解にする">${ICON_CHECK}</button>
+    <input type="text" autocomplete="off" placeholder="選択肢を入力">
+    <span class="f-tag">正解</span>
+    <button type="button" class="del-choice" aria-label="この選択肢を削除">${ICON_X}</button>`;
+  row.querySelector("input").value = text;
+  setCorrect(row, correct);
+
+  row.querySelector(".dot-toggle").addEventListener("click", () => {
+    setCorrect(row, row.dataset.correct !== "true");
+    dirty = true;
+  });
+  row.querySelector(".del-choice").addEventListener("click", () => {
+    row.remove();
+    dirty = true;
+    updateChoiceUI();
+  });
+
+  list.appendChild(row);
+  updateChoiceUI();
+}
+
+function setCorrect(row, on) {
+  row.dataset.correct = String(on);
+  row.classList.toggle("correct", on);
+  row.querySelector(".dot-toggle").classList.toggle("ok", on);
+  row.querySelector(".dot-toggle").setAttribute("aria-checked", String(on));
+}
+
+function updateChoiceUI() {
+  const rows = [...$("choiceList").children];
+  rows.forEach((r, i) => {
+    r.querySelector("input").setAttribute("aria-label", `選択肢${i + 1}`);
+    r.querySelector(".del-choice").classList.toggle("hidden", rows.length <= MIN_CHOICES);
+  });
+  $("addChoiceBtn").classList.toggle("hidden", rows.length >= MAX_CHOICES);
 }
 
 function readForm() {
   if (deck.type === "card") {
     return normalizeItem("card", { word: $("fWord").value, meaning: $("fMeaning").value });
   }
+  const choices = [...$("choiceList").children].map((r) => ({
+    text: r.querySelector("input").value,
+    correct: r.dataset.correct === "true"
+  }));
   return normalizeItem("quiz", {
     question: $("fQuestion").value,
-    answer: $("fAnswer").value,
-    wrong: [$("fWrong1").value, $("fWrong2").value, $("fWrong3").value],
+    choices,
     explanation: $("fExplanation").value
   });
 }
@@ -289,8 +354,9 @@ function showErrors(errors) {
     el.classList.toggle("invalid", !!errors[el.dataset.field]);
   });
   const first = Object.values(errors)[0] || "";
-  $("itemError").textContent = first;
-  $("itemError").classList.toggle("hidden", !first);
+  const box = $(deck.type === "card" ? "itemErrorCard" : "itemError");
+  box.textContent = first;
+  box.classList.toggle("hidden", !first);
 }
 
 function openItemSheet(it) {
@@ -311,7 +377,7 @@ function openItemSheet(it) {
     $("itemNote").textContent = `${rec}\n編集しても学習記録と栞はそのまま残ります。`;
   } else {
     $("itemNote").textContent = deck.type === "quiz"
-      ? "緑が正解の選択肢です。不正解が足りないときは、同じ問題集のほかの正解から補って出題します。"
+      ? `選択肢は${MIN_CHOICES}〜${MAX_CHOICES}個まで。入力した選択肢だけが、順番を入れ替えて出題されます。正解が2つ以上あると「すべて選ぶ」問題になります。`
       : "";
   }
   $("itemNote").style.whiteSpace = "pre-line";
@@ -386,10 +452,24 @@ async function saveItem() {
 // ---------- Excelに書き出す（インポートと同じ列） ----------
 function exportExcel() {
   if (items.length === 0) { toast("書き出す問題がありません"); return; }
-  const rows = deck.type === "card"
-    ? [["単語", "意味"], ...items.map((it) => [it.word, it.meaning])]
-    : [["問題", "正解", "誤答1", "誤答2", "誤答3", "解説"],
-       ...items.map((it) => [it.question, it.answer, it.wrong?.[0] ?? "", it.wrong?.[1] ?? "", it.wrong?.[2] ?? "", it.explanation ?? ""])];
+  let rows;
+  if (deck.type === "card") {
+    rows = [["単語", "意味"], ...items.map((it) => [it.word, it.meaning])];
+  } else {
+    // 正解・誤答の列数は、一番多い問題に合わせる（1列目は管理者のインポートと同じ「正解」「誤答1」）
+    const maxA = Math.max(1, ...items.map((it) => answersOf(it).length));
+    const maxW = Math.max(3, ...items.map((it) => (it.wrong ?? []).length));
+    const head = ["問題",
+      ...Array.from({ length: maxA }, (_, i) => (i === 0 ? "正解" : `正解${i + 1}`)),
+      ...Array.from({ length: maxW }, (_, i) => `誤答${i + 1}`), "解説"];
+    rows = [head, ...items.map((it) => {
+      const a = answersOf(it), w = it.wrong ?? [];
+      return [it.question,
+        ...Array.from({ length: maxA }, (_, i) => a[i] ?? ""),
+        ...Array.from({ length: maxW }, (_, i) => w[i] ?? ""),
+        it.explanation ?? ""];
+    })];
+  }
 
   const sheetName = deck.name.replace(/[\\/?*[\]:]/g, "_").slice(0, 31) || "Sheet1";
   const wb = XLSX.utils.book_new();

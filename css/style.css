@@ -532,3 +532,32 @@ body.no-scroll { overflow: hidden; }
 .swipe-actions { visibility: hidden; transition: visibility 0s .25s; }
 .swipe.open .swipe-actions,
 .swipe.swiping .swipe-actions { visibility: visible; transition: none; }
+
+/* =========================================================
+   選択肢の編集（数の変更・複数正解）
+   ========================================================= */
+.tag-multi { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 2px 8px; color: var(--blue); background: var(--blue-tint); }
+.choice-edit .dot-toggle { width: 26px; height: 26px; border-radius: 13px; padding: 0; cursor: pointer; background: transparent; color: transparent; }
+.choice-edit .dot-toggle.ok { background: var(--ok); color: #fff; border-color: transparent; }
+.choice-edit .dot-toggle:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.choice-edit .f-tag { display: none; }
+.choice-edit.correct .f-tag { display: inline; }
+.choice-edit.correct input { font-weight: 600; }
+.del-choice {
+  width: 32px; height: 32px; margin-right: -6px; border: none; border-radius: 16px; flex-shrink: 0;
+  background: transparent; color: #AEAEB2; cursor: pointer; display: flex; align-items: center; justify-content: center;
+}
+.del-choice:hover { background: rgba(0,0,0,.05); color: var(--sub); }
+.add-choice {
+  min-height: 46px; border: none; border-radius: 16px; background: #fff; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-size: 15px; font-weight: 600; color: var(--blue);
+}
+
+/* =========================================================
+   出題：複数正解（すべて選ぶ）
+   ========================================================= */
+.multi-hint { margin: 0; font-size: 13px; font-weight: 600; color: var(--blue); }
+.choice.selected { background: rgba(0,113,227,.08); }
+.choice.selected .letter { background: var(--blue-fill); color: #fff; border-color: transparent; }
+.choice.missed .tag { color: var(--ok-text); }

@@ -6,6 +6,8 @@ const bar = $("bar"), counter = $("counter"), catName = $("catName");
 const qNo = $("qNo"), questionEl = $("question"), choicesEl = $("choices");
 const explainBox = $("explainBox"), explainText = $("explainText");
 const nextBtn = $("nextBtn"), markBtn = $("markBtn");
+const submitBtn = $("submitBtn"), multiHint = $("multiHint");
+const LETTERS = "ABCDEFGH";
 
 const ICON_OK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
 const ICON_NG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
@@ -15,6 +17,7 @@ let user = null;
 let session = null;
 let shown = null;      // 表示中の問題
 let answered = false;  // 回答済みか
+let answers = [];      // 表示中の問題の正解（複数のこともある）
 
 // 問題文の長さに応じたサイズ
 function questionSize(t) {
@@ -42,17 +45,20 @@ async function main() {
 
   markBtn.addEventListener("click", toggleMark);
   nextBtn.addEventListener("click", next);
+  submitBtn.addEventListener("click", submitMulti);
   render();
 }
 
-// 選択肢：正解＋Excelの誤答。足りなければ同じカテゴリの他の正解から補う
+// 正解の一覧（以前の形式 answer だけの問題にも対応）
+const answersOf = (it) => (it.answers?.length ? it.answers : [it.answer]);
+
+// 選択肢
+//  マイ問題集：入力した選択肢だけ（数もそのまま）
+//  配信された問題：正解＋Excelの誤答。4つに足りなければ同じカテゴリの他の正解から補う
 function buildChoices(it) {
-  const set = new Set([it.answer]);
-  for (const w of it.wrong || []) {
-    if (set.size >= 4) break;
-    set.add(w);
-  }
-  if (set.size < 4) {
+  const set = new Set([...answersOf(it), ...(it.wrong || [])]);
+  const mine = String(it.catId).startsWith("my_");
+  if (!mine && set.size < 4) {
     const pool = shuffle([...(session.pools?.[it.catId] || [])]);
     for (const p of pool) {
       if (set.size >= 4) break;
@@ -78,6 +84,15 @@ function render() {
   nextBtn.classList.add("hidden");
   renderMark();
 
+  answers = answersOf(shown);
+  const multi = answers.length > 1;
+  multiHint.textContent = multi ? `正解を${answers.length}つ選んでください` : "";
+  multiHint.classList.toggle("hidden", !multi);
+  submitBtn.classList.toggle("hidden", !multi);
+  submitBtn.disabled = true;
+  submitBtn.textContent = `${answers.length}つ選んでください`;
+  choicesEl.setAttribute("aria-label", multi ? `選択肢（${answers.length}つ選択）` : "選択肢");
+
   choicesEl.innerHTML = "";
   buildChoices(shown).forEach((text, i) => {
     const btn = document.createElement("button");
@@ -87,7 +102,7 @@ function render() {
 
     const letter = document.createElement("span");
     letter.className = "letter";
-    letter.textContent = "ABCD"[i];
+    letter.textContent = LETTERS[i] ?? String(i + 1);
     const body = document.createElement("span");
     body.className = "text";
     body.textContent = text;
@@ -95,26 +110,61 @@ function render() {
     tag.className = "tag";
 
     btn.append(letter, body, tag);
-    btn.addEventListener("click", () => choose(btn));
+    if (multi) {
+      btn.setAttribute("aria-pressed", "false");
+      btn.addEventListener("click", () => toggleChoice(btn));
+    } else {
+      btn.addEventListener("click", () => finish([btn]));
+    }
     choicesEl.appendChild(btn);
   });
 }
 
 // ---------- 回答 ----------
-async function choose(chosenBtn) {
+// 複数正解：選んだり外したりする
+function toggleChoice(btn) {
+  if (answered) return;
+  const on = !btn.classList.contains("selected");
+  btn.classList.toggle("selected", on);
+  btn.setAttribute("aria-pressed", String(on));
+  const n = choicesEl.querySelectorAll(".choice.selected").length;
+  submitBtn.disabled = n !== answers.length;
+  submitBtn.textContent = n === answers.length ? "回答する" : `あと${Math.max(0, answers.length - n)}つ選んでください`;
+  if (n > answers.length) submitBtn.textContent = `${n - answers.length}つ多く選んでいます`;
+}
+
+function submitMulti() {
+  const picked = [...choicesEl.querySelectorAll(".choice.selected")];
+  if (picked.length !== answers.length) return;
+  finish(picked);
+}
+
+// 答え合わせ（選んだ選択肢と正解が完全に一致したら正解）
+async function finish(pickedBtns) {
   if (answered) return;
   answered = true;
+  submitBtn.classList.add("hidden");
 
   const it = shown;
-  const ok = chosenBtn.dataset.value === it.answer;
+  const correctSet = new Set(answers);
+  const picked = new Set(pickedBtns.map((b) => b.dataset.value));
+  const ok = picked.size === correctSet.size && [...picked].every((v) => correctSet.has(v));
 
   choicesEl.querySelectorAll(".choice").forEach((btn) => {
     btn.disabled = true;
-    if (btn.dataset.value === it.answer) {
+    btn.classList.remove("selected");
+    btn.removeAttribute("aria-pressed");
+    const v = btn.dataset.value;
+    if (correctSet.has(v)) {
       btn.classList.add("correct");
       btn.querySelector(".letter").innerHTML = ICON_OK;
-      btn.querySelector(".tag").textContent = "正解";
-    } else if (btn === chosenBtn) {
+      if (picked.has(v)) {
+        btn.querySelector(".tag").textContent = "正解";
+      } else {
+        btn.classList.add("missed");
+        btn.querySelector(".tag").textContent = "正解（未選択）";
+      }
+    } else if (picked.has(v)) {
       btn.classList.add("wrong");
       btn.querySelector(".letter").innerHTML = ICON_NG;
       btn.querySelector(".tag").textContent = "あなたの回答";
@@ -127,7 +177,7 @@ async function choose(chosenBtn) {
   }
 
   it.lastResult = ok ? "ok" : "ng";
-  session.results.push({ key: keyOf(it.catId, it.id), ok, label: it.question, answer: it.answer });
+  session.results.push({ key: keyOf(it.catId, it.id), ok, label: it.question, answer: answers.join(" / ") });
   session.index++;
   saveSession(user.uid, session);
 
