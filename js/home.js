@@ -30,7 +30,12 @@ function renderResume(uid) {
   const modeName = s.mode === "card" ? "単語帳" : "4択問題";
   const unit = s.mode === "card" ? "枚" : "問";
 
-  $("resumeTitle").textContent = s.label ? `${modeName} ・ ${s.label}` : modeName;
+  // 問題形式とカテゴリ名を別の行に分けて表示
+  $("resumeTitle").textContent = s.label || modeName;
+  if (s.label) {
+    $("resumeMode").textContent = modeName;
+    $("resumeMode").classList.remove("hidden");
+  }
   $("resumeText").textContent = s.index === 0
     ? `${total}${unit}（まだ回答していません）`
     : `${total}${unit}中 ${s.index}${unit} まで進んでいます`;

@@ -33,7 +33,8 @@
       <div style="display:flex;align-items:flex-start;gap:12px;">
         <div style="flex:1;display:flex;flex-direction:column;gap:4px;min-width:0;">
           <p class="caption" style="font-weight:600;">前回の続き</p>
-          <p id="resumeTitle" style="margin:0;font-size:17px;font-weight:600;"></p>
+          <p id="resumeMode" class="resume-mode hidden"></p>
+          <p id="resumeTitle" style="margin:0;font-size:17px;font-weight:600;line-height:1.35;overflow-wrap:anywhere;"></p>
           <p id="resumeText" class="sub"></p>
         </div>
         <button id="discardBtn" type="button" aria-label="続きを破棄" style="width:32px;height:32px;border-radius:16px;border:none;background:rgba(0,0,0,0.05);color:var(--sub);display:flex;align-items:center;justify-content:center;cursor:pointer;">
@@ -63,7 +64,7 @@
         <span class="icon-tile light">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3z"></path><path d="M14 8l3 3"></path></svg>
         </span>
-        <span class="texts"><span class="name">マイ問題集</span><span class="sub">自分で問題を作って学習する</span></span>
+        <span class="texts"><span class="name">オリジナル問題</span><span class="sub">自分で問題を作って学習する</span></span>
         <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
       </a>
     </nav>

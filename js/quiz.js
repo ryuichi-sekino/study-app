@@ -53,7 +53,7 @@ async function main() {
 const answersOf = (it) => (it.answers?.length ? it.answers : [it.answer]);
 
 // 選択肢
-//  マイ問題集：入力した選択肢だけ（数もそのまま）
+//  オリジナル問題：入力した選択肢だけ（数もそのまま）
 //  配信された問題：正解＋Excelの誤答。4つに足りなければ同じカテゴリの他の正解から補う
 function buildChoices(it) {
   const set = new Set([...answersOf(it), ...(it.wrong || [])]);

@@ -143,11 +143,35 @@ button, input { font-family: inherit; }
 .icon-btn.on { color: var(--mark); }
 .icon-btn.on svg { fill: currentColor; }
 
+/* 戻るリンク：すりガラスのカプセル */
 .back-link {
-  align-self: flex-start; min-height: 36px;
-  display: flex; align-items: center; gap: 2px;
-  font-size: 16px; text-decoration: none;
+  align-self: flex-start; height: 36px; padding: 0 14px 0 8px;
+  display: inline-flex; align-items: center; gap: 2px;
+  font-size: 15px; font-weight: 600; letter-spacing: 0.01em; text-decoration: none;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 14px rgba(0, 0, 0, 0.06);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  backdrop-filter: blur(16px) saturate(1.6);
+  transition: transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .18s ease, background .18s ease;
 }
+.back-link svg {
+  color: var(--blue);
+  transition: transform .22s cubic-bezier(.2,.8,.2,1);
+}
+.back-link:hover {
+  color: var(--text); background: rgba(255, 255, 255, 0.95);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 18px rgba(0, 0, 0, 0.09);
+}
+.back-link:hover svg { transform: translateX(-2px); }
+.back-link:active { transform: scale(0.96); }
+.back-link:active svg { transform: translateX(-3px); }
+/* カプセルとタイトルの間にゆとりを持たせる */
+header > .back-link { margin-bottom: 8px; }
+header > .nav-row,
+header > .sheet-nav { margin-bottom: 10px; }
 
 .badge {
   font-size: 11px; font-weight: 600; color: var(--sub);
@@ -306,6 +330,14 @@ button, input { font-family: inherit; }
 .dir-toggle[data-dir="back"] .dir-arrow { transform: rotate(180deg); }
 .dir-toggle:active .dir-arrow { filter: brightness(1.08); }
 
+/* 前回の続き：問題形式のラベル */
+.resume-mode {
+  align-self: flex-start; margin: 4px 0 0;
+  font-size: 12px; font-weight: 600; letter-spacing: 0.02em;
+  color: var(--blue); background: var(--blue-tint);
+  border-radius: 999px; padding: 3px 10px;
+}
+
 /* ---------- ホームの余白 ---------- */
 .home-body {
   margin: auto 0;              /* 上下の空きの中央に配置 */
@@ -348,7 +380,7 @@ button, input { font-family: inherit; }
 .sticky-bottom { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 5; }
 
 /* =========================================================
-   マイ問題集
+   オリジナル問題
    ========================================================= */
 body.no-scroll { overflow: hidden; }
 
@@ -561,3 +593,29 @@ body.no-scroll { overflow: hidden; }
 .choice.selected { background: rgba(0,113,227,.08); }
 .choice.selected .letter { background: var(--blue-fill); color: #fff; border-color: transparent; }
 .choice.missed .tag { color: var(--ok-text); }
+/* =========================================================
+   画面遷移アニメーション（ページ間をなめらかに）
+   対応ブラウザ：Chrome / Edge 126+、Safari 18.2+（iOS含む）
+   ========================================================= */
+@view-transition { navigation: auto; }
+
+::view-transition-old(root) {
+  animation: vt-out .16s cubic-bezier(.4, 0, 1, 1) both;
+}
+::view-transition-new(root) {
+  animation: vt-in .32s cubic-bezier(.2, .8, .2, 1) both;
+}
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* 非対応ブラウザ：ページ表示時にふわっと出す */
+@supports not (view-transition-name: none) {
+  .container { animation: vt-in .32s cubic-bezier(.2, .8, .2, 1) backwards; }
+}
+
+/* 動きを減らす設定の人には無効化 */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  .container { animation: none !important; }
+  .back-link, .back-link svg { transition: none; }
+}

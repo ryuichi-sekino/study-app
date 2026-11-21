@@ -17,7 +17,7 @@ const shuffleEl = $("shuffle");
 const mode = new URLSearchParams(location.search).get("mode") === "quiz" ? "quiz" : "card";
 const unit = mode === "card" ? "枚" : "問";
 let user = null;
-let cats = new Map();       // catId → カテゴリ情報（mine: true は自分の問題集）
+let cats = new Map();       // catId → カテゴリ情報（mine: true はオリジナル問題）
 const preselect = new URLSearchParams(location.search).get("cat"); // 最初から選んでおくカテゴリ
 let progress = new Map();   // key → 学習記録
 let filter = "all";         // all / review / marked
@@ -109,7 +109,7 @@ function renderCategories() {
     const p = document.createElement("p");
     p.className = "sub";
     p.style.padding = "18px 16px";
-    p.textContent = "カテゴリがありません。管理者にExcelの取り込みを依頼するか、マイ問題集で問題を作成してください。";
+    p.textContent = "カテゴリがありません。管理者にExcelの取り込みを依頼するか、「オリジナル問題」から問題を作成してください。";
     catList.appendChild(p);
     return;
   }
