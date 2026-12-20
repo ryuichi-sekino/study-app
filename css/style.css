@@ -1,7 +1,7 @@
 /* =========================================================
    学習アプリ 共通デザイン（上質デザイン版）
    ========================================================= */
-@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Shippori+Mincho:wght@500;600&display=swap");
 
 :root {
   --bg: #F5F5F7;
@@ -618,4 +618,346 @@ body.no-scroll { overflow: hidden; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
   .container { animation: none !important; }
   .back-link, .back-link svg { transition: none; }
+}
+
+/* =========================================================
+   トロピカル デザイン（本物の熱帯魚の写真を切り抜いて配置）
+   参考：生成り地＋細身のセリフ体＋墨色の四角いボタン
+   ========================================================= */
+:root {
+  --bg: #F7F2EA;
+  --card: #FFFDF9;
+  --text: #1E1C1A;
+  --sub: #7A736A;
+  --line: #ECE5D9;
+  --border: #DCD3C4;
+  --track: #EFE8DC;
+  --blue: #1F4E8C;
+  --blue-tint: rgba(31, 78, 140, 0.10);
+  --blue-soft: rgba(31, 78, 140, 0.14);
+  --blue-fill: rgba(31, 78, 140, 0.92);
+  --mark: #E8742A;
+  --grad-primary: linear-gradient(180deg, #2A2724 0%, #1A1816 100%);
+  --grad-white: linear-gradient(180deg, #FFFDF9 0%, #F6F0E6 100%);
+  --shadow-primary: 0 1px 2px rgba(0,0,0,.18), 0 6px 16px rgba(30,28,26,.18);
+  --shadow-white: 0 1px 2px rgba(60,40,10,.06), 0 4px 12px rgba(60,40,10,.05);
+  --font: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+  --font-display: "Cormorant Garamond", "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+}
+body { background: var(--bg); font-variant-numeric: lining-nums; }
+
+/* 見出し */
+.large-title, .title, .sheet-nav h2, .result-rate, .flashcard .front, .question,
+.menu-row .name, .deck-row .name, .check-row .name { font-family: var(--font-display); }
+.large-title { font-weight: 500; font-size: 36px; letter-spacing: 0.06em; }
+.title-row .large-title { font-size: 30px; }
+.title { font-weight: 600; letter-spacing: 0.04em; }
+.menu-row .name { font-size: 19px; font-weight: 600; letter-spacing: 0.08em; }
+.flashcard .front { font-weight: 500; letter-spacing: 0.01em; }
+.question { font-weight: 600; letter-spacing: 0.02em; }
+.result-rate { font-weight: 500; font-size: 72px; }
+.section-label, .eyebrow { letter-spacing: 0.16em; }
+
+/* ボタン：参考画像の「SHOP CARDS」のような墨色の四角 */
+.btn { border-radius: 3px; letter-spacing: 0.2em; font-size: 15px; font-weight: 500; }
+.btn-small { min-height: 46px; font-size: 14px; }
+.btn-secondary { border-radius: 3px; }
+.pill-btn { border-radius: 3px; letter-spacing: 0.08em; }
+.icon-tile { border-radius: 4px; background: var(--grad-primary); box-shadow: none; }
+.icon-tile.light { background: transparent; color: var(--text); border: 1px solid var(--text); box-shadow: none; }
+.dir-arrow { background: var(--grad-primary); box-shadow: none; }
+.flashcard .back { color: var(--blue); }
+
+/* カード：白地に細い線、影は控えめ */
+.card, .group, .form-group, .glass, .drop, .flashcard { background: rgba(255,253,249,.94); }
+.menu-cards .menu-row {
+  background: rgba(255,253,249,.9); border: 1px solid var(--line); border-radius: 4px;
+  box-shadow: 0 1px 2px rgba(60,40,10,.04);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.menu-cards .menu-row:hover { background: #FFFDF9; border-color: var(--border); }
+.glass { border-radius: 4px; box-shadow: 0 1px 2px rgba(60,40,10,.04); border: 1px solid var(--line); }
+.field input { border-radius: 3px; background: #FFFDF9; }
+.field input:focus { border-color: var(--text); box-shadow: 0 0 0 3px rgba(30,28,26,.08); }
+.seg { border-radius: 4px; }
+.seg button { border-radius: 3px; }
+:focus-visible { outline-color: rgba(31,78,140,.5); }
+
+/* ---------- 上部の細い帯（参考画像の告知バー） ---------- */
+.topbar {
+  width: 100vw; margin: calc(-20px - env(safe-area-inset-top)) 0 0 calc(50% - 50vw);
+  padding: calc(9px + env(safe-area-inset-top)) 16px 9px;
+  background: #1E1C1A; color: #E9B48A;
+  font-size: 11px; font-weight: 500; letter-spacing: 0.22em; text-align: center; text-transform: uppercase;
+}
+.topbar span { color: #F3E9DC; letter-spacing: 0.12em; }
+
+/* ---------- ヒーロー：写真の熱帯魚＋大きな字間のタイトル ---------- */
+.hero {
+  position: relative; height: 380px;
+  width: 100vw; margin-left: calc(50% - 50vw);   /* 画面いっぱいに広げる */
+  overflow: hidden;
+}
+.hero .fish {
+  position: absolute; display: block; height: auto; pointer-events: none; user-select: none;
+  filter: drop-shadow(0 10px 14px rgba(60,40,10,.14));
+  animation: swim 7s ease-in-out infinite alternate;
+}
+@keyframes swim { from { transform: translateY(-4px) rotate(var(--r, 0deg)); } to { transform: translateY(5px) rotate(var(--r, 0deg)); } }
+.f-tang   { width: 210px; left: -34px; top: 34px;  --r: -4deg; animation-duration: 8s; }
+.f-angel  { width: 170px; right: -30px; top: 20px; transform: scaleX(-1); animation-name: swim-flip; animation-duration: 9s; }
+.f-idol   { width: 88px;  left: 50%; margin-left: -30px; top: 6px; --r: 8deg; animation-duration: 6.5s; }
+.f-tetra1 { width: 130px; left: 22px; bottom: 74px; --r: 3deg; animation-duration: 5.5s; }
+.f-tetra2 { width: 86px;  left: 120px; bottom: 44px; --r: -2deg; animation-duration: 6s; opacity: .95; }
+.f-clown  { width: 150px; right: 8px; bottom: 34px; transform: scaleX(-1); animation-name: swim-flip; animation-duration: 7.5s; }
+.f-ringed { display: none !important; }
+@keyframes swim-flip { from { transform: scaleX(-1) translateY(-4px); } to { transform: scaleX(-1) translateY(5px); } }
+
+.hero-title {
+  position: absolute; inset: 0; z-index: 2;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  pointer-events: none;
+}
+.hero-kicker {
+  margin: 0 0 -10px; font-family: "Cormorant Garamond", serif; font-style: italic;
+  font-size: 20px; letter-spacing: 0.08em; color: #3A3632;
+}
+.hero-word {
+  margin: 0; font-family: "Cormorant Garamond", serif; font-weight: 400;
+  font-size: 64px; line-height: 1.1; letter-spacing: 0.32em; margin-right: -0.32em;   /* 字間ぶん中央をそろえる */
+  color: #1E1C1A; text-shadow: 0 0 18px rgba(247,242,234,.9), 0 0 2px rgba(247,242,234,.9);
+}
+.hero-ja {
+  margin: 4px 0 0; font-family: "Shippori Mincho", serif; font-weight: 600;
+  font-size: 15px; letter-spacing: 0.5em; margin-right: -0.5em; color: #3A3632;
+  text-shadow: 0 0 10px rgba(247,242,234,.95);
+}
+.hero-account { position: absolute; z-index: 3; top: 14px; right: max(16px, calc(50vw - 224px)); }
+.hero-meta { margin: -6px 0 0; text-align: center; }
+
+/* PC：参考画像のように横いっぱいに魚を大きく配置 */
+@media (min-width: 700px) {
+  .hero { height: 520px; }
+  .f-tang   { width: 380px; left: 4%;  top: 40px; }
+  .f-angel  { width: 300px; right: 5%; top: 30px; }
+  .f-idol   { width: 130px; margin-left: -190px; top: 0; }
+  .f-tetra1 { width: 220px; left: 10%; bottom: 70px; }
+  .f-tetra2 { width: 150px; left: 26%; bottom: 40px; }
+  .f-clown  { width: 290px; right: 8%; bottom: 40px; }
+  .f-ringed { display: block !important; width: 200px; left: 40%; bottom: 20px; --r: 0deg; animation-duration: 10s; }
+  .hero-word { font-size: 104px; }
+  .hero-kicker { font-size: 28px; margin-bottom: -16px; }
+  .hero-ja { font-size: 18px; }
+}
+
+/* ホーム */
+.home-hero-wrap { display: flex; flex-direction: column; }
+.home-body { padding: 8px 0 48px; margin: 0; }
+
+/* ログイン */
+.login .hero { height: 330px; }
+.login .container { justify-content: flex-start; padding-top: calc(20px + env(safe-area-inset-top)); gap: 26px; }
+.login-lead { margin: -10px 0 0; text-align: center; font-size: 14px; color: var(--sub); letter-spacing: 0.08em; }
+@media (min-width: 700px) { .login .hero { height: 440px; } }
+
+/* その他の画面：画面ごとに違う熱帯魚を、文字と重ならない下側の余白に1匹 */
+body[class*="page-"]::before {
+  content: ""; position: fixed; z-index: -1; pointer-events: none;
+  right: 8px; bottom: calc(40px + env(safe-area-inset-bottom));
+  width: 240px; height: 170px; opacity: .55;
+  background: no-repeat center / contain;
+  filter: drop-shadow(0 10px 14px rgba(60,40,10,.14));
+}
+body.page-setup::before { background-image: url("../images/fish/blue-tang.webp"); }
+body.page-card::before { background-image: url("../images/fish/copperband.webp"); }
+body.page-quiz::before { background-image: url("../images/fish/yellowbar-angelfish.webp"); }
+body.page-result::before { background-image: url("../images/fish/clownfish.webp"); }
+body.page-my::before { background-image: url("../images/fish/longnose.webp"); }
+body.page-deck::before { background-image: url("../images/fish/angelfish.webp"); }
+body.page-setup::before  { bottom: calc(110px + env(safe-area-inset-bottom)); }
+body.page-quiz::before   { bottom: calc(100px + env(safe-area-inset-bottom)); opacity: .45; }
+body.page-result::before { bottom: calc(150px + env(safe-area-inset-bottom)); }
+body.page-card::before   { bottom: calc(120px + env(safe-area-inset-bottom)); opacity: .5; }
+body.page-card .flashcard { background: rgba(255,253,249,.8); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+body.page-deck::before   { width: 230px; height: 170px; }
+body.page-my::before     { width: 220px; height: 180px; }
+@media (min-width: 900px) {
+  body[class*="page-"]::before { width: 400px; height: 280px; right: 5%; bottom: 10%; opacity: .7; }
+  body.page-quiz::before, body.page-card::before { opacity: .55; }
+}
+
+@media (prefers-reduced-motion: reduce) { .hero .fish { animation: none; } }
+html, body { overflow-x: clip; }
+@media (min-width: 700px) { .login .f-ringed { display: none !important; } }
+
+/* =========================================================
+   ホーム：クラゲの写真を全面背景に（v3）
+   ========================================================= */
+body.home { background: #0A0A0F; color: #F5F1EA; }
+body.home::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; display: block;
+  width: auto; height: auto; opacity: 1;
+  background:
+    radial-gradient(ellipse 70% 30% at 50% 30%, rgba(6,10,22,.55), rgba(6,10,22,0) 70%),
+    linear-gradient(180deg, rgba(6,10,22,.35) 0%, rgba(6,10,22,.2) 30%, rgba(6,10,22,.6) 62%, rgba(6,10,22,.85) 100%),
+    url("../images/bg/jellyfish-spotted.webp") center 40% / cover no-repeat;
+}
+body.home .topbar { background: rgba(10,10,15,.55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+body.home .hero { height: 46vh; min-height: 300px; max-height: 460px; }
+body.home .hero-kicker, body.home .hero-word, body.home .hero-ja { color: #FFF8EE; text-shadow: 0 2px 18px rgba(0,0,0,.55); }
+body.home .hero-account { background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.3); box-shadow: none;
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+body.home #userEmail { color: rgba(255,248,238,.75); }
+body.home .home-body { padding-top: 12px; }
+
+/* メニュー：白いカードではっきり読める大きさに */
+body.home .menu-cards { gap: 12px; }
+body.home .menu-cards .menu-row {
+  min-height: 84px; padding: 18px 18px; border: none; border-radius: 14px;
+  background: rgba(255, 252, 246, .96); color: #1E1C1A;
+  box-shadow: 0 10px 30px rgba(0,0,0,.35);
+}
+body.home .menu-cards .menu-row:hover { background: #FFFCF6; transform: translateY(-1px); }
+body.home .menu-row .name { font-family: var(--font); font-size: 18px; font-weight: 700; letter-spacing: 0.04em; }
+body.home .menu-row .sub { font-size: 13px; color: #5E5850; }
+body.home .menu-row .chevron { color: #1E1C1A; }
+body.home .icon-tile { width: 48px; height: 48px; border-radius: 12px; background: #1E1C1A; }
+body.home .icon-tile.light { background: #E8742A; color: #fff; border: none; }
+
+/* 前回の続き */
+body.home .glass { background: rgba(255,252,246,.96); color: #1E1C1A; border: none; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+body.home .glass .sub, body.home .glass .caption { color: #5E5850; }
+body.home #importLink { color: #FFF8EE; }
+body.home #importLink .badge { color: #FFF8EE; border-color: rgba(255,248,238,.5); }
+
+/* ---------- ボタン全体を見やすく ---------- */
+.btn { font-size: 16px; font-weight: 700; letter-spacing: 0.08em; border-radius: 12px; min-height: 54px; }
+.btn-small { font-size: 15px; min-height: 48px; }
+.btn-primary { background: #1E1C1A; }
+.btn-secondary { background: #FFFDF9; border: 1.5px solid #1E1C1A; color: #1E1C1A; box-shadow: none; }
+.btn-success { letter-spacing: 0.08em; }
+.pill-btn { border-radius: 999px; font-weight: 700; }
+.seg button { font-size: 14px; }
+.seg button[aria-checked="true"] { font-weight: 700; }
+
+/* =========================================================
+   ログイン：オレンジのクラゲの写真を全面背景に
+   ========================================================= */
+body.login { background: #0A0A0F; color: #F5F1EA; }
+body.login::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(8,8,14,.1) 0%, rgba(8,8,14,.15) 35%, rgba(8,8,14,.7) 60%, rgba(8,8,14,.9) 100%),
+    url("../images/bg/jellyfish-orange.webp") center 25% / cover no-repeat;
+}
+body.login .topbar { background: rgba(10,10,15,.55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+body.login .hero { height: 40vh; min-height: 260px; max-height: 400px; }
+body.login .hero-kicker, body.login .hero-word, body.login .hero-ja { color: #FFF8EE; text-shadow: 0 2px 18px rgba(0,0,0,.55); }
+body.login .login-lead { color: rgba(255,248,238,.8); }
+body.login .seg { background: rgba(255,255,255,.14); }
+body.login .seg button { color: rgba(255,248,238,.85); }
+body.login .seg button[aria-checked="true"] { background: #FFFCF6; color: #1E1C1A; }
+body.login .field label { color: rgba(255,248,238,.85); }
+body.login .field input { background: rgba(255,252,246,.96); border-color: transparent; }
+body.login .btn-primary { background: #FFFCF6; color: #1E1C1A; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+body.login .btn-primary:hover { color: #1E1C1A; }
+body.login .error { color: #FFB4A8; }
+
+/* ログインボタン：オレンジ */
+body.login .btn-primary { background: #E8742A; color: #fff; box-shadow: 0 10px 28px rgba(232,116,42,.35); }
+body.login .btn-primary:hover { color: #fff; filter: brightness(1.05); }
+
+/* 単語帳：カードの中の右下に魚を表示 */
+body.page-card::before { display: none; }
+body.page-card .flashcard { position: relative; overflow: hidden; background: rgba(255,253,249,.96); }
+body.page-card .flashcard::after {
+  content: ""; position: absolute; right: 14px; bottom: 16px; width: 190px; height: 150px;
+  background: url("../images/fish/copperband.webp") no-repeat center / contain;
+  opacity: .6; pointer-events: none; z-index: 0;
+  filter: drop-shadow(0 8px 12px rgba(60,40,10,.12));
+}
+body.page-card .flashcard > * { position: relative; z-index: 1; }
+@media (min-width: 900px) { body.page-card .flashcard::after { width: 240px; height: 190px; } }
+
+/* =========================================================
+   黒ボタン → オレンジボタン（全画面）
+   ========================================================= */
+:root { --orange: #E8742A; --orange-dark: #D4631C; }
+.btn-primary, body.login .btn-primary {
+  background: linear-gradient(180deg, #EE7E35 0%, var(--orange-dark) 100%);
+  color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 8px 20px rgba(232,116,42,.30);
+}
+.btn-primary:hover { color: #fff; filter: brightness(1.05); }
+.pill-btn { background: linear-gradient(180deg, #EE7E35 0%, var(--orange-dark) 100%); color: #fff; box-shadow: 0 4px 12px rgba(232,116,42,.30); }
+.pill-btn:hover { color: #fff; }
+
+/* =========================================================
+   操作感（なめらかさ・反応の速さ）
+   ========================================================= */
+/* ダブルタップ拡大の待ち時間をなくし、タップに即反応させる */
+html { touch-action: manipulation; }
+button, a, label, .choice { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+/* 押した瞬間に反応（アプリのような押し心地） */
+.btn, .choice, .menu-row, .deck-row, .item-row, .circle-btn, .pill-btn, .seg button, .flashcard {
+  transition: transform .12s ease, background-color .15s ease, box-shadow .15s ease, filter .12s ease;
+}
+.btn:active:not(:disabled), .pill-btn:active, .circle-btn:active { transform: scale(.97); }
+.choice:active:not(:disabled) { transform: scale(.985); background: rgba(0,0,0,.03); }
+.menu-row:active, .deck-row:active, .item-row:active { transform: scale(.99); }
+.flashcard:active { transform: scale(.99); }
+.flashcard, .quiz-stage { will-change: transform, opacity; }
+.quiz-stage { display: flex; flex-direction: column; gap: 16px; }
+/* 重いぼかし処理は学習画面では使わない（スクロール・アニメのカクつき防止） */
+body[class*="page-"] .card, body[class*="page-"] .group, body[class*="page-"] .flashcard,
+body[class*="page-"] .form-group, body[class*="page-"] .glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.page-card .flashcard, body[class*="page-"] .card, body[class*="page-"] .group { background: #FFFDF9; }
+
+.empty:has(.btn) { display: flex; flex-direction: column; align-items: center; }
+.empty .btn { display: inline-flex; padding: 0 22px; }
+/* 問題を解いている間は魚を表示しない */
+body.page-card::before, body.page-quiz::before, body.page-card .flashcard::after { display: none !important; }
+
+/* ---------- 正解・不正解の演出 ---------- */
+.choice.correct { animation: fx-correct .5s cubic-bezier(.2,.8,.2,1); }
+.choice.correct .letter { animation: fx-pop-in .35s cubic-bezier(.2,1.4,.4,1); }
+.choice.wrong { animation: fx-shake .4s ease; }
+@keyframes fx-correct {
+  0% { box-shadow: inset 0 0 0 0 rgba(36,138,61,0); }
+  30% { transform: scale(1.02); box-shadow: inset 0 0 0 2px rgba(36,138,61,.55); }
+  100% { transform: none; box-shadow: inset 0 0 0 0 rgba(36,138,61,0); }
+}
+@keyframes fx-pop-in { from { transform: scale(.3); } to { transform: scale(1); } }
+@keyframes fx-shake {
+  0%,100% { transform: none; } 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); } 80% { transform: translateX(2px); }
+}
+.fx-pop { animation: fx-btn-pop .3s cubic-bezier(.2,1.4,.4,1); }
+@keyframes fx-btn-pop { 40% { transform: scale(1.05); } }
+.fx-shake { animation: fx-shake .35s ease; }
+
+/* 画面中央の「正解」「不正解」 */
+.fx-badge {
+  position: fixed; left: 50%; top: 42%; z-index: 80; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 16px 22px 12px; border-radius: 18px; color: #fff;
+  font-size: 15px; font-weight: 700; letter-spacing: .1em;
+  transform: translate(-50%, -50%);
+  animation: fx-badge .85s cubic-bezier(.2,.8,.2,1) forwards;
+  box-shadow: 0 12px 30px rgba(0,0,0,.18);
+}
+.fx-badge.ok { background: rgba(36,138,61,.94); }
+.fx-badge.ng { background: rgba(200,40,40,.92); }
+@keyframes fx-badge {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.6); }
+  25% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+  40% { transform: translate(-50%, -50%) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -58%) scale(.98); }
+}
+/* 進み具合のバーはなめらかに伸ばす */
+.progress > div { transition: width .35s cubic-bezier(.2,.8,.2,1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .choice.correct, .choice.wrong, .choice.correct .letter, .fx-pop, .fx-shake { animation: none; }
+  .fx-badge { animation-duration: .01s; }
 }

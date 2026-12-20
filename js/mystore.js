@@ -1,5 +1,5 @@
 // =========================================================
-// オリジナル問題（利用者が自分で作る問題）のデータ操作
+// 問題集（自分で作る問題）のデータ操作
 //   users/{uid}/myCategories/{catId}            … 問題集
 //   users/{uid}/myCategories/{catId}/items/{id} … 問題
 //   学習記録は今までと同じ users/{uid}/progress に保存
@@ -8,7 +8,7 @@ import { db } from "./firebase.js";
 import { keyOf } from "./store.js";
 import {
   collection, doc, getDoc, getDocs, query, where,
-  writeBatch, updateDoc, increment, serverTimestamp
+  writeBatch, updateDoc, increment, serverTimestamp, setDoc
 } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
 
 const BATCH_LIMIT = 400; // 1回のまとめ書き込みは500件まで（余裕をもって400）
@@ -154,4 +154,80 @@ export async function deleteItems(uid, catId, itemIds) {
     batch.update(deckRef(uid, catId), { count: increment(-part.length), updatedAt: serverTimestamp() });
     await batch.commit();
   }
+}
+// =========================================================
+// 以前のExcel取り込み（配信された問題）を、自分の問題集へ1回だけ移す
+//  - 問題の内容・並び順・学習記録（正解数・復習・栞）も引き継ぐ
+//  - 4択で誤答が3つに足りない問題は、以前と同じく同じカテゴリの他の正解で補う
+//  - 移し終えたら users/{uid}/meta/migration に印を付け、2回目以降は何もしない
+// =========================================================
+const migrationRef = (uid) => doc(db, "users", uid, "meta", "migration");
+let migrating = null;
+
+export function migrateSharedOnce(uid) {
+  if (!migrating) migrating = runMigration(uid).catch((err) => {
+    console.error("以前の問題の移行に失敗しました", err);
+    migrating = null;
+    return 0;
+  });
+  return migrating;
+}
+
+async function runMigration(uid) {
+  const flag = await getDoc(migrationRef(uid));
+  if (flag.exists()) return 0;
+
+  const [catSnap, progSnap] = await Promise.all([
+    getDocs(collection(db, "categories")),
+    getDocs(collection(db, "users", uid, "progress"))
+  ]);
+  const progress = new Map();
+  progSnap.forEach((d) => progress.set(d.id, d.data()));
+
+  let moved = 0;
+  for (const cat of catSnap.docs) {
+    const c = cat.data();
+    const itemSnap = await getDocs(collection(db, "categories", cat.id, "items"));
+    if (itemSnap.empty) continue;
+    const items = itemSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    const pool = [...new Set(items.map((it) => it.answer).filter(Boolean))];
+
+    const deckId = newDeckId(uid);
+    const writes = [];
+    writes.push([deckRef(uid, deckId), {
+      name: c.name || cat.id, type: c.type === "quiz" ? "quiz" : "card", count: items.length,
+      createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+    }]);
+
+    items.forEach((it, i) => {
+      const itemId = "m_" + it.id;
+      let data;
+      if (c.type === "quiz") {
+        const answers = it.answers?.length ? it.answers : [it.answer].filter(Boolean);
+        const wrong = [...(it.wrong || [])];
+        for (const p of pool) {
+          if (wrong.length >= 3) break;
+          if (!answers.includes(p) && !wrong.includes(p)) wrong.push(p);
+        }
+        data = { question: it.question ?? "", answer: answers[0] ?? "", answers, wrong, explanation: it.explanation ?? "" };
+      } else {
+        data = { word: it.word ?? "", meaning: it.meaning ?? "" };
+      }
+      writes.push([itemRef(uid, deckId, itemId), { ...data, order: it.order ?? i, updatedAt: serverTimestamp() }]);
+
+      const old = progress.get(keyOf(cat.id, it.id));
+      if (old) writes.push([progressRef(uid, deckId, itemId), { ...old, catId: deckId, itemId }]);
+    });
+
+    for (let i = 0; i < writes.length; i += BATCH_LIMIT) {
+      const batch = writeBatch(db);
+      writes.slice(i, i + BATCH_LIMIT).forEach(([ref, data]) => batch.set(ref, data));
+      await batch.commit();
+    }
+    moved++;
+  }
+
+  await setDoc(migrationRef(uid), { done: true, decks: moved, at: serverTimestamp() });
+  return moved;
 }

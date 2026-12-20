@@ -1,5 +1,6 @@
 import { requireLogin } from "./guard.js";
 import { loadSession, saveSession, saveResult, setBookmark, keyOf, isUnfinished } from "./store.js";
+import { feedback, playFlip, flipCard, swapOut, swapIn, track, flush } from "./fx.js";
 
 const $ = (id) => document.getElementById(id);
 const bar = $("bar"), counter = $("counter"), catName = $("catName");
@@ -70,10 +71,14 @@ function render() {
 }
 
 function flip() {
+  if (busy) return;
   flipped = !flipped;
-  back.classList.toggle("hidden", !flipped);
-  divider.classList.toggle("hidden", !flipped);
-  hint.textContent = flipped ? "タップで答えを隠す" : "タップで答えを表示";
+  playFlip();
+  flipCard(cardBtn, () => {
+    back.classList.toggle("hidden", !flipped);
+    divider.classList.toggle("hidden", !flipped);
+    hint.textContent = flipped ? "タップで答えを隠す" : "タップで答えを表示";
+  });
 }
 
 // ---------- 栞 ----------
@@ -98,28 +103,33 @@ async function toggleMark() {
 }
 
 // ---------- 回答 ----------
+// 画面はすぐ次へ進め、記録の保存は裏で行う（保存待ちによるカクつきをなくす）
 async function answer(ok) {
   if (busy) return;
   busy = true;
   okBtn.disabled = ngBtn.disabled = true;
 
   const it = shown;
-  try {
-    await saveResult(user.uid, it.catId, it.id, ok);
-  } catch (err) {
-    console.error(err);
-    alert("記録の保存に失敗しました：" + err.message);
-  }
+  feedback(ok, { badge: false });
+  (ok ? okBtn : ngBtn).classList.add(ok ? "fx-pop" : "fx-shake");
+  track(saveResult(user.uid, it.catId, it.id, ok), (err) => alert("記録の保存に失敗しました：" + err.message));
+
   it.lastResult = ok ? "ok" : "ng";
   session.results.push({ key: keyOf(it.catId, it.id), ok, label: it.word, answer: it.meaning });
   session.index++;
   saveSession(user.uid, session);
 
   if (session.index >= session.items.length) {
+    bar.style.width = "100%";
+    await flush();
     location.href = "result.html";
     return;
   }
+  await swapOut(cardBtn);
   render();
+  swapIn(cardBtn);
+  okBtn.classList.remove("fx-pop");
+  ngBtn.classList.remove("fx-shake");
   okBtn.disabled = ngBtn.disabled = false;
   busy = false;
 }

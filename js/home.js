@@ -1,4 +1,4 @@
-import { requireLogin, isAdmin, logout } from "./guard.js";
+import { requireLogin, logout } from "./guard.js";
 import { loadSession, clearSession, isUnfinished } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
@@ -15,10 +15,6 @@ async function main() {
   });
 
   renderResume(user.uid);
-
-  if (await isAdmin(user.uid)) {
-    $("importLink").classList.remove("hidden");
-  }
 }
 
 // 前回の続きを表示

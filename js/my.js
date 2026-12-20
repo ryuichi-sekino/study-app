@@ -1,5 +1,5 @@
 import { requireLogin } from "./guard.js";
-import { listDecks, createDeck, renameDeck, deleteDeck, clean } from "./mystore.js";
+import { listDecks, createDeck, renameDeck, deleteDeck, clean, migrateSharedOnce } from "./mystore.js";
 import { openSheet, closeSheet, setupSheet, confirmSheet, attachSwipe, toast, shortDate } from "./ui.js";
 
 const $ = (id) => document.getElementById(id);
@@ -49,7 +49,9 @@ async function main() {
   setupSheet(sheet);
 
   user = await requireLogin();
+  const moved = await migrateSharedOnce(user.uid);   // 以前のExcel取り込み分を初回だけ移す
   await load();
+  if (moved) toast(`以前の問題（${moved}件）を問題集に移しました`);
 }
 
 function setSeg(seg, value) {

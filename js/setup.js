@@ -1,14 +1,13 @@
 import { db } from "./firebase.js";
 import { requireLogin } from "./guard.js";
 import { getProgressMap, keyOf, saveSession, shuffle } from "./store.js";
-import { listDecks } from "./mystore.js";
+import { listDecks, migrateSharedOnce } from "./mystore.js";
 import {
-  collection, getDocs, query, where
+  collection, getDocs
 } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
 
 const $ = (id) => document.getElementById(id);
 const catList = $("catList");
-const myCatList = $("myCatList");
 const message = $("message");
 const startBtn = $("startBtn");
 const shuffleEl = $("shuffle");
@@ -17,7 +16,7 @@ const shuffleEl = $("shuffle");
 const mode = new URLSearchParams(location.search).get("mode") === "quiz" ? "quiz" : "card";
 const unit = mode === "card" ? "枚" : "問";
 let user = null;
-let cats = new Map();       // catId → カテゴリ情報（mine: true はオリジナル問題）
+let cats = new Map();       // catId → 問題集の情報
 const preselect = new URLSearchParams(location.search).get("cat"); // 最初から選んでおくカテゴリ
 let progress = new Map();   // key → 学習記録
 let filter = "all";         // all / review / marked
@@ -51,14 +50,13 @@ async function main() {
   startBtn.addEventListener("click", start);
 
   user = await requireLogin();
-  const [catSnap, myDecks, prog] = await Promise.all([
-    getDocs(query(collection(db, "categories"), where("type", "==", mode))),
+  await migrateSharedOnce(user.uid);   // 以前のExcel取り込み分があれば、初回だけ問題集へ移す
+  const [myDecks, prog] = await Promise.all([
     listDecks(user.uid, mode),
     getProgressMap(user.uid)
   ]);
   progress = prog;
-  catSnap.forEach((d) => cats.set(d.id, d.data()));
-  myDecks.forEach((d) => cats.set(d.id, { ...d, mine: true }));
+  myDecks.forEach((d) => cats.set(d.id, d));
 
   renderCategories();
   updateStart();
@@ -91,31 +89,25 @@ function statsOf(catId) {
 
 function renderCategories() {
   catList.innerHTML = "";
-  myCatList.innerHTML = "";
+  const decks = [...cats].filter(([, c]) => (c.count || 0) > 0);
 
-  const all = [...cats];
-  const shared = all.filter(([, c]) => !c.mine).sort((a, b) => a[1].name.localeCompare(b[1].name, "ja"));
-  const mine = all.filter(([, c]) => c.mine && (c.count || 0) > 0);
+  // 最初に選んでおく問題集（指定がなければ一覧の先頭）
+  const first = (preselect && cats.has(preselect)) ? preselect : decks[0]?.[0];
 
-  // 最初に選んでおくカテゴリ（指定がなければ一覧の先頭）
-  const first = (preselect && cats.has(preselect)) ? preselect : (shared[0] || mine[0])?.[0];
-
-  $("sharedLabel").classList.toggle("hidden", shared.length === 0 && mine.length > 0);
-  catList.classList.toggle("hidden", shared.length === 0 && mine.length > 0);
-  $("myLabel").classList.toggle("hidden", mine.length === 0);
-  myCatList.classList.toggle("hidden", mine.length === 0);
-
-  if (shared.length === 0 && mine.length === 0) {
-    const p = document.createElement("p");
-    p.className = "sub";
-    p.style.padding = "18px 16px";
-    p.textContent = "カテゴリがありません。管理者にExcelの取り込みを依頼するか、「オリジナル問題」から問題を作成してください。";
-    catList.appendChild(p);
+  if (decks.length === 0) {
+    const box = document.createElement("div");
+    box.className = "empty";
+    box.innerHTML = `問題集がまだありません。<br>間違えた問題や覚えたい単語を<br>追加していきましょう。`;
+    const a = document.createElement("a");
+    a.className = "btn btn-primary btn-small";
+    a.style.marginTop = "14px";
+    a.href = `my.html?type=${mode}`;
+    a.textContent = "問題集を作る";
+    box.appendChild(a);
+    catList.appendChild(box);
     return;
   }
-
-  shared.forEach(([catId, cat]) => catList.appendChild(makeRow(catId, cat, catId === first)));
-  mine.forEach(([catId, cat]) => myCatList.appendChild(makeRow(catId, cat, catId === first)));
+  decks.forEach(([catId, cat]) => catList.appendChild(makeRow(catId, cat, catId === first)));
 }
 
 function makeRow(catId, cat, checked) {
@@ -156,7 +148,7 @@ function makeRow(catId, cat, checked) {
 }
 
 const selectedCats = () =>
-  [...document.querySelectorAll("#catList input:checked, #myCatList input:checked")].map((i) => i.value);
+  [...document.querySelectorAll("#catList input:checked")].map((i) => i.value);
 
 // ---------- スタートボタンの表示（出題数） ----------
 function availableCount(selected) {
@@ -188,7 +180,7 @@ function updateStart() {
   }
   startBtn.disabled = selected.length === 0 || n === 0;
 
-  if (selected.length === 0) message.textContent = "カテゴリを1つ以上選んでください";
+  if (selected.length === 0 && cats.size) message.textContent = "問題集を1つ以上選んでください";
   else if (n === 0 && filter === "review") message.textContent = "復習する問題はありません";
   else if (n === 0 && filter === "marked") message.textContent = "栞をつけた問題はありません";
 }
@@ -205,9 +197,7 @@ async function start() {
     const pools = {}; // 4択の誤答自動生成用（カテゴリ内の全正解）
 
     for (const catId of selected) {
-      const itemsRef = cats.get(catId).mine
-        ? collection(db, "users", user.uid, "myCategories", catId, "items")
-        : collection(db, "categories", catId, "items");
+      const itemsRef = collection(db, "users", user.uid, "myCategories", catId, "items");
       const snap = await getDocs(itemsRef);
       const list = [];
       snap.forEach((d) => {

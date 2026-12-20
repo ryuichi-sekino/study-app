@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#F5F5F7">
+  <meta name="theme-color" content="#F7F2EA">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -12,9 +12,14 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" href="icons/icon-192.png">
   <title>出題設定 | 学習アプリ</title>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+  <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
+<body class="page-setup">
   <main class="container" style="gap:14px;">
     <header style="display:flex;flex-direction:column;gap:10px;padding-top:12px;">
       <a href="home.html" class="back-link">
@@ -23,15 +28,13 @@
       <h1 id="title" class="large-title">出題設定</h1>
     </header>
 
-    <p id="sharedLabel" class="section-label">配信された問題</p>
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;margin:8px 4px -8px;">
+      <p class="section-label" style="margin:0;">問題集</p>
+      <a id="manageLink" href="my.html" style="font-size:13px;font-weight:700;color:var(--orange);text-decoration:none;">問題を追加・編集</a>
+    </div>
     <div id="catList" class="group">
       <p class="sub" style="padding:18px 16px;">読み込み中…</p>
     </div>
-
-    <p id="myLabel" class="section-label with-icon hidden" style="margin-top:12px;">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3z"></path></svg>オリジナル問題
-    </p>
-    <div id="myCatList" class="group hidden"></div>
 
     <p class="section-label" style="margin-top:12px;">出題方法</p>
     <div class="card" style="padding:14px 16px;display:flex;flex-direction:column;gap:14px;">
@@ -65,6 +68,11 @@
         <input id="shuffle" type="checkbox" role="switch" checked>
         <span class="switch" aria-hidden="true"></span>
       </label>
+      <label class="switch-row">
+        効果音
+        <input id="soundSwitch" type="checkbox" role="switch" checked>
+        <span class="switch" aria-hidden="true"></span>
+      </label>
     </div>
 
     <p id="message" class="error" role="alert"></p>
@@ -72,5 +80,15 @@
   </main>
 
   <script type="module" src="js/setup.js"></script>
+  <script>
+    const m = new URLSearchParams(location.search).get("mode") === "quiz" ? "quiz" : "card";
+    document.getElementById("manageLink").href = "my.html?type=" + m;
+  </script>
+  <script type="module">
+    import { soundEnabled, setSoundEnabled, playCorrect } from "./js/fx.js";
+    const sw = document.getElementById("soundSwitch");
+    sw.checked = soundEnabled();
+    sw.addEventListener("change", () => { setSoundEnabled(sw.checked); if (sw.checked) playCorrect(); });
+  </script>
 </body>
 </html>

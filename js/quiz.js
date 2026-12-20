@@ -1,5 +1,6 @@
 import { requireLogin } from "./guard.js";
 import { loadSession, saveSession, saveResult, setBookmark, keyOf, shuffle, isUnfinished } from "./store.js";
+import { feedback, swapOut, swapIn, track, flush } from "./fx.js";
 
 const $ = (id) => document.getElementById(id);
 const bar = $("bar"), counter = $("counter"), catName = $("catName");
@@ -53,8 +54,8 @@ async function main() {
 const answersOf = (it) => (it.answers?.length ? it.answers : [it.answer]);
 
 // 選択肢
-//  オリジナル問題：入力した選択肢だけ（数もそのまま）
-//  配信された問題：正解＋Excelの誤答。4つに足りなければ同じカテゴリの他の正解から補う
+//  入力した選択肢だけを出す（数もそのまま）
+//  ※ 古いデータで "my_" 以外の問題集が残っていた場合だけ、4つに足りなければ他の正解から補う
 function buildChoices(it) {
   const set = new Set([...answersOf(it), ...(it.wrong || [])]);
   const mine = String(it.catId).startsWith("my_");
@@ -149,6 +150,7 @@ async function finish(pickedBtns) {
   const correctSet = new Set(answers);
   const picked = new Set(pickedBtns.map((b) => b.dataset.value));
   const ok = picked.size === correctSet.size && [...picked].every((v) => correctSet.has(v));
+  feedback(ok);
 
   choicesEl.querySelectorAll(".choice").forEach((btn) => {
     btn.disabled = true;
@@ -184,21 +186,27 @@ async function finish(pickedBtns) {
   nextBtn.textContent = session.index >= session.items.length ? "結果を見る" : "次の問題へ";
   nextBtn.classList.remove("hidden");
 
-  try {
-    await saveResult(user.uid, it.catId, it.id, ok);
-  } catch (err) {
-    console.error(err);
-    alert("記録の保存に失敗しました：" + err.message);
-  }
+  // 保存は裏で行う（画面の操作は止めない）
+  track(saveResult(user.uid, it.catId, it.id, ok), (err) => alert("記録の保存に失敗しました：" + err.message));
 }
 
-function next() {
+let moving = false;
+async function next() {
+  if (moving) return;
+  moving = true;
   if (session.index >= session.items.length) {
+    nextBtn.disabled = true;
+    bar.style.width = "100%";
+    await flush();
     location.href = "result.html";
     return;
   }
+  const stage = document.querySelector(".quiz-stage");
+  if (stage) await swapOut(stage);
   render();
-  window.scrollTo(0, 0);
+  window.scrollTo({ top: 0 });
+  if (stage) swapIn(stage);
+  moving = false;
 }
 
 // ---------- 栞 ----------
