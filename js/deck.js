@@ -45,7 +45,7 @@ function showError(err) {
 
 async function main() {
   if (!deckId.startsWith("my_")) {
-    location.replace("my.html");
+    location.replace("home.html");
     return;
   }
 
@@ -82,7 +82,7 @@ async function main() {
   user = await requireLogin();
   deck = await getDeck(user.uid, deckId);
   if (!deck) {
-    alert("問題集が見つかりません");
+    alert("サブカテゴリが見つかりません");
     location.replace("my.html");
     return;
   }
@@ -229,7 +229,7 @@ async function removeDeck() {
   const ok = await confirmSheet({
     title: `「${deck.name}」を削除しますか？`,
     message: `${items.length}${unit()}と、その学習記録・栞もすべて削除されます。この操作は取り消せません。`,
-    okLabel: "問題集を削除"
+    okLabel: "サブカテゴリを削除"
   });
   if (!ok) return;
   try {

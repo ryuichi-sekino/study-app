@@ -1,7 +1,7 @@
 import { db } from "./firebase.js";
 import { requireLogin } from "./guard.js";
 import { getProgressMap, keyOf, saveSession, shuffle } from "./store.js";
-import { listDecks, migrateSharedOnce } from "./mystore.js";
+import { listDecks, listGroups, groupDecks, migrateSharedOnce } from "./mystore.js";
 import {
   collection, getDocs
 } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
@@ -16,7 +16,8 @@ const shuffleEl = $("shuffle");
 const mode = new URLSearchParams(location.search).get("mode") === "quiz" ? "quiz" : "card";
 const unit = mode === "card" ? "枚" : "問";
 let user = null;
-let cats = new Map();       // catId → 問題集の情報
+let cats = new Map();       // catId → サブカテゴリの情報
+let groups = [];            // カテゴリ（decks にサブカテゴリ）
 const preselect = new URLSearchParams(location.search).get("cat"); // 最初から選んでおくカテゴリ
 let progress = new Map();   // key → 学習記録
 let filter = "all";         // all / review / marked
@@ -51,12 +52,14 @@ async function main() {
 
   user = await requireLogin();
   await migrateSharedOnce(user.uid);   // 以前のExcel取り込み分があれば、初回だけ問題集へ移す
-  const [myDecks, prog] = await Promise.all([
+  const [myGroups, myDecks, prog] = await Promise.all([
+    listGroups(user.uid, mode),
     listDecks(user.uid, mode),
     getProgressMap(user.uid)
   ]);
   progress = prog;
   myDecks.forEach((d) => cats.set(d.id, d));
+  groups = groupDecks(myGroups, myDecks);
 
   renderCategories();
   updateStart();
@@ -89,25 +92,59 @@ function statsOf(catId) {
 
 function renderCategories() {
   catList.innerHTML = "";
-  const decks = [...cats].filter(([, c]) => (c.count || 0) > 0);
+  const shown = groups
+    .map((g) => ({ ...g, decks: g.decks.filter((d) => (d.count || 0) > 0) }))
+    .filter((g) => g.decks.length);
 
-  // 最初に選んでおく問題集（指定がなければ一覧の先頭）
-  const first = (preselect && cats.has(preselect)) ? preselect : decks[0]?.[0];
-
-  if (decks.length === 0) {
+  if (shown.length === 0) {
     const box = document.createElement("div");
-    box.className = "empty";
-    box.innerHTML = `問題集がまだありません。<br>間違えた問題や覚えたい単語を<br>追加していきましょう。`;
+    box.className = "group";
+    const inner = document.createElement("div");
+    inner.className = "empty";
+    inner.innerHTML = `問題がまだありません。<br>カテゴリを作って、間違えた問題や<br>覚えたい単語を追加していきましょう。`;
     const a = document.createElement("a");
     a.className = "btn btn-primary btn-small";
     a.style.marginTop = "14px";
     a.href = `my.html?type=${mode}`;
-    a.textContent = "問題集を作る";
-    box.appendChild(a);
+    a.textContent = "カテゴリを作る";
+    inner.appendChild(a);
+    box.appendChild(inner);
     catList.appendChild(box);
     return;
   }
-  decks.forEach(([catId, cat]) => catList.appendChild(makeRow(catId, cat, catId === first)));
+
+  // 最初に選んでおくサブカテゴリ（指定がなければ先頭）
+  const first = (preselect && cats.has(preselect)) ? preselect : shown[0].decks[0].id;
+
+  for (const g of shown) {
+    const block = document.createElement("section");
+    block.className = "cat-block";
+    const head = document.createElement("div");
+    head.className = "cat-head";
+    head.innerHTML = `<span class="cat-name"></span><button type="button" class="cat-toggle">すべて選択</button>`;
+    head.querySelector(".cat-name").textContent = g.name;
+    const list = document.createElement("div");
+    list.className = "group";
+    g.decks.forEach((d) => list.appendChild(makeRow(d.id, d, d.id === first)));
+
+    const toggle = head.querySelector(".cat-toggle");
+    const sync = () => {
+      const boxes = [...list.querySelectorAll("input")];
+      toggle.textContent = boxes.every((b) => b.checked) ? "選択を解除" : "すべて選択";
+    };
+    toggle.addEventListener("click", () => {
+      const boxes = [...list.querySelectorAll("input")];
+      const all = boxes.every((b) => b.checked);
+      boxes.forEach((b) => { b.checked = !all; });
+      sync();
+      updateStart();
+    });
+    list.addEventListener("change", sync);
+    sync();
+
+    block.append(head, list);
+    catList.appendChild(block);
+  }
 }
 
 function makeRow(catId, cat, checked) {
@@ -180,7 +217,7 @@ function updateStart() {
   }
   startBtn.disabled = selected.length === 0 || n === 0;
 
-  if (selected.length === 0 && cats.size) message.textContent = "問題集を1つ以上選んでください";
+  if (selected.length === 0 && cats.size) message.textContent = "サブカテゴリを1つ以上選んでください";
   else if (n === 0 && filter === "review") message.textContent = "復習する問題はありません";
   else if (n === 0 && filter === "marked") message.textContent = "栞をつけた問題はありません";
 }

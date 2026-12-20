@@ -1,4 +1,5 @@
 import { auth } from "./firebase.js";
+import { markActive, IDLE_LIMIT_MS } from "./guard.js";
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -15,7 +16,12 @@ const tabSignup = document.getElementById("tabSignup");
 
 let mode = "login"; // "login" or "signup"
 
-// すでにログイン済みならホームへ（ページを開いたときの1回だけ確認）
+// 操作がなく自動でログアウトしたとき
+if (new URLSearchParams(location.search).get("expired") === "1") {
+  error.textContent = `${IDLE_LIMIT_MS / 3600000}時間以上操作がなかったため、ログアウトしました`;
+}
+
+// すでにログイン済みならホームへ（ページを開いたときの1回だけ確認。1時間操作がなければ guard 側でログアウト）
 const unsubscribe = onAuthStateChanged(auth, (user) => {
   unsubscribe();
   if (user) location.replace("home.html");
@@ -37,7 +43,7 @@ function setMode(next) {
   const isLogin = mode === "login";
   tabLogin.setAttribute("aria-checked", String(isLogin));
   tabSignup.setAttribute("aria-checked", String(!isLogin));
-  submit.textContent = isLogin ? "ログイン" : "登録してはじめる";
+  submit.textContent = isLogin ? "ログイン" : "新規登録";
   password.autocomplete = isLogin ? "current-password" : "new-password";
   error.textContent = "";
 }
@@ -76,6 +82,7 @@ form.addEventListener("submit", async (e) => {
     } else {
       await createUserWithEmailAndPassword(auth, email.value, password.value);
     }
+    markActive();
     await storeCredential();
     location.replace("home.html");
   } catch (err) {

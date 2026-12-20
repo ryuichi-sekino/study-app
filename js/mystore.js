@@ -1,7 +1,9 @@
 // =========================================================
-// 問題集（自分で作る問題）のデータ操作
-//   users/{uid}/myCategories/{catId}            … 問題集
+// 自分で作る問題のデータ操作
+//   users/{uid}/myGroups/{groupId}              … カテゴリ（単語帳・4択それぞれ）
+//   users/{uid}/myCategories/{catId}            … サブカテゴリ（groupId で親カテゴリを指す）
 //   users/{uid}/myCategories/{catId}/items/{id} … 問題
+//   groupId がない以前のサブカテゴリは「未分類」として扱う（データは書き換えない）
 //   学習記録は今までと同じ users/{uid}/progress に保存
 // =========================================================
 import { db } from "./firebase.js";
@@ -13,6 +15,8 @@ import {
 
 const BATCH_LIMIT = 400; // 1回のまとめ書き込みは500件まで（余裕をもって400）
 
+const groupsCol = (uid) => collection(db, "users", uid, "myGroups");
+const groupRef = (uid, gid) => doc(db, "users", uid, "myGroups", gid);
 const decksCol = (uid) => collection(db, "users", uid, "myCategories");
 const deckRef = (uid, catId) => doc(db, "users", uid, "myCategories", catId);
 const itemsCol = (uid, catId) => collection(db, "users", uid, "myCategories", catId, "items");
@@ -26,7 +30,55 @@ const newItemId = (uid, catId) => "m_" + doc(itemsCol(uid, catId)).id;
 // 前後の空白を取り、改行コードをそろえる
 export const clean = (v) => String(v ?? "").replace(/\r\n?/g, "\n").trim();
 
-// ---------- 問題集 ----------
+// ---------- カテゴリ ----------
+export async function listGroups(uid, type) {
+  const snap = await getDocs(query(groupsCol(uid), where("type", "==", type)));
+  const list = [];
+  snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
+  // 作成順
+  list.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  return list;
+}
+
+export async function createGroup(uid, name, type) {
+  const id = "g_" + doc(groupsCol(uid)).id;
+  await setDoc(groupRef(uid, id), {
+    name: clean(name), type, order: Date.now(),
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+  });
+  return id;
+}
+
+export function renameGroup(uid, gid, name) {
+  return updateDoc(groupRef(uid, gid), { name: clean(name), updatedAt: serverTimestamp() });
+}
+
+// カテゴリを削除（中のサブカテゴリ・問題・学習記録もすべて削除）
+export async function deleteGroup(uid, gid, type) {
+  const decks = await listDecks(uid, type);
+  for (const d of decks.filter((d) => d.groupId === gid)) await deleteDeck(uid, d.id);
+  const batch = writeBatch(db);
+  batch.delete(groupRef(uid, gid));
+  await batch.commit();
+}
+
+// カテゴリ → サブカテゴリの形にまとめる（groupId がない・親が消えたものは「未分類」）
+export const UNGROUPED = "";
+export function groupDecks(groups, decks) {
+  const ids = new Set(groups.map((g) => g.id));
+  const out = groups.map((g) => ({ ...g, decks: [] }));
+  const byId = new Map(out.map((g) => [g.id, g]));
+  const rest = [];
+  for (const d of decks) {
+    if (d.groupId && ids.has(d.groupId)) byId.get(d.groupId).decks.push(d);
+    else rest.push(d);
+  }
+  for (const g of out) g.decks.sort((a, b) => (a.createdAt?.toMillis?.() ?? 0) - (b.createdAt?.toMillis?.() ?? 0));
+  if (rest.length) out.push({ id: UNGROUPED, name: "未分類", virtual: true, decks: rest });
+  return out;
+}
+
+// ---------- サブカテゴリ ----------
 export async function listDecks(uid, type) {
   const snap = await getDocs(query(decksCol(uid), where("type", "==", type)));
   const list = [];
@@ -41,11 +93,11 @@ export async function getDeck(uid, catId) {
   return snap.exists() ? { id: snap.id, ...snap.data() } : null;
 }
 
-export async function createDeck(uid, name, type) {
+export async function createDeck(uid, name, type, groupId = UNGROUPED) {
   const id = newDeckId(uid);
   const batch = writeBatch(db);
   batch.set(deckRef(uid, id), {
-    name: clean(name), type, count: 0,
+    name: clean(name), type, count: 0, groupId: groupId || null,
     createdAt: serverTimestamp(), updatedAt: serverTimestamp()
   });
   await batch.commit();
@@ -56,7 +108,12 @@ export function renameDeck(uid, catId, name) {
   return updateDoc(deckRef(uid, catId), { name: clean(name), updatedAt: serverTimestamp() });
 }
 
-// 問題集を削除（問題・学習記録もすべて削除）
+// 名前と所属カテゴリを変更（IDは変えないので、問題・学習記録・栞はそのまま）
+export function updateDeck(uid, catId, { name, groupId }) {
+  return updateDoc(deckRef(uid, catId), { name: clean(name), groupId: groupId || null, updatedAt: serverTimestamp() });
+}
+
+// サブカテゴリを削除（問題・学習記録もすべて削除）
 export async function deleteDeck(uid, catId) {
   const snap = await getDocs(itemsCol(uid, catId));
   const refs = [];

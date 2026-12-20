@@ -62,6 +62,41 @@ export function confirmSheet({ title, message = "", okLabel = "削除", danger =
   });
 }
 
+// ---------- 操作の選択（…ボタンから） ----------
+// actions: [{ label, value, danger }]  戻り値：選んだ value（キャンセルは null）
+export function actionSheet({ title = "", actions = [] }) {
+  return new Promise((resolve) => {
+    const wrap = document.createElement("div");
+    wrap.className = "sheet-backdrop action";
+    wrap.innerHTML = `
+      <div class="action-sheet" role="dialog" aria-modal="true">
+        <div class="as-group">${title ? '<div class="as-head"><p class="as-title"></p></div>' : ""}</div>
+        <button type="button" class="as-btn cancel">キャンセル</button>
+      </div>`;
+    if (title) wrap.querySelector(".as-title").textContent = title;
+    const group = wrap.querySelector(".as-group");
+    const done = (v) => {
+      wrap.classList.remove("show");
+      document.body.classList.remove("no-scroll");
+      setTimeout(() => wrap.remove(), 260);
+      resolve(v);
+    };
+    for (const a of actions) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "as-btn" + (a.danger ? " danger" : "");
+      b.textContent = a.label;
+      b.addEventListener("click", () => done(a.value));
+      group.appendChild(b);
+    }
+    wrap.querySelector(".cancel").addEventListener("click", () => done(null));
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) done(null); });
+    document.body.appendChild(wrap);
+    document.body.classList.add("no-scroll");
+    requestAnimationFrame(() => wrap.classList.add("show"));
+  });
+}
+
 // ---------- スワイプ（左にずらすと操作ボタンが出る） ----------
 // 構造：.swipe > .swipe-actions（ボタン） + .swipe-content（行の本体）
 let openRow = null;

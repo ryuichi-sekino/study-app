@@ -1,24 +1,32 @@
+// =========================================================
+// カテゴリ・サブカテゴリの管理（単語帳・4択それぞれ）
+// =========================================================
 import { requireLogin } from "./guard.js";
-import { listDecks, createDeck, renameDeck, deleteDeck, clean, migrateSharedOnce } from "./mystore.js";
-import { openSheet, closeSheet, setupSheet, confirmSheet, attachSwipe, toast, shortDate } from "./ui.js";
+import {
+  listGroups, createGroup, renameGroup, deleteGroup, groupDecks, UNGROUPED,
+  listDecks, createDeck, updateDeck, deleteDeck, clean, migrateSharedOnce
+} from "./mystore.js";
+import { openSheet, closeSheet, setupSheet, confirmSheet, actionSheet, attachSwipe, toast, shortDate } from "./ui.js";
 
 const $ = (id) => document.getElementById(id);
-const deckList = $("deckList");
+const groupList = $("groupList");
 const message = $("message");
-const sheet = $("deckSheet");
+const sheet = $("editSheet");
 
 const ICON_EDIT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3z"></path></svg>';
 const ICON_TRASH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg>';
 const ICON_CHEVRON = '<svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>';
+const ICON_MORE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>';
+const ICON_PLUS = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>';
 const UNIT = { card: "語", quiz: "問" };
 
 // ---------- 状態（先に定義） ----------
 const params = new URLSearchParams(location.search);
+const type = params.get("type") === "quiz" ? "quiz" : "card";
+const typeName = type === "card" ? "単語帳" : "4択問題";
 let user = null;
-let type = params.get("type") === "quiz" ? "quiz" : (localStorage.getItem("myType") === "quiz" ? "quiz" : "card");
-let decks = [];
-let editing = null;     // 名前変更中の問題集（新規作成のときは null）
-let newType = "card";   // 新規作成で選んだ種類
+let groups = [];        // カテゴリ（それぞれ decks にサブカテゴリ）
+let editing = null;     // { kind: "group" | "deck", target: 既存 or null, groupId }
 let saving = false;
 
 main().catch(showError);
@@ -29,123 +37,181 @@ function showError(err) {
 }
 
 async function main() {
-  setSeg($("typeSeg"), type);
-  $("typeSeg").querySelectorAll("button").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      type = btn.dataset.value;
-      localStorage.setItem("myType", type);
-      setSeg($("typeSeg"), type);
-      load().catch(showError);
-    });
-  });
-  $("deckTypeSeg").querySelectorAll("button").forEach((btn) => {
-    btn.addEventListener("click", () => { newType = btn.dataset.value; setSeg($("deckTypeSeg"), newType); });
-  });
+  $("pageTitle").textContent = `${typeName}のカテゴリ`;
+  document.title = `${typeName}のカテゴリ | 学習アプリ`;
+  $("backLink").href = `setup.html?mode=${type}`;
+  $("backLabel").textContent = typeName;
 
-  $("newBtn").addEventListener("click", () => openDeckSheet(null));
-  $("deckCancel").addEventListener("click", () => closeSheet(sheet));
-  $("deckSave").addEventListener("click", saveDeck);
-  $("deckName").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) saveDeck(); });
+  $("newBtn").addEventListener("click", () => openEdit("group", null));
+  $("editCancel").addEventListener("click", () => closeSheet(sheet));
+  $("editSave").addEventListener("click", save);
+  $("nameInput").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) save(); });
   setupSheet(sheet);
 
   user = await requireLogin();
   const moved = await migrateSharedOnce(user.uid);   // 以前のExcel取り込み分を初回だけ移す
   await load();
-  if (moved) toast(`以前の問題（${moved}件）を問題集に移しました`);
-}
-
-function setSeg(seg, value) {
-  seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.value === value)));
+  if (moved) toast(`以前の問題（${moved}件）を移しました`);
 }
 
 // ---------- 一覧 ----------
 async function load() {
   message.textContent = "";
-  decks = await listDecks(user.uid, type);
+  const [g, d] = await Promise.all([listGroups(user.uid, type), listDecks(user.uid, type)]);
+  groups = groupDecks(g, d);
   render();
 }
 
 function render() {
-  deckList.innerHTML = "";
-  $("hint").classList.toggle("hidden", decks.length === 0);
+  groupList.innerHTML = "";
+  $("hint").classList.toggle("hidden", !groups.some((g) => g.decks.length));
 
-  if (decks.length === 0) {
+  if (groups.length === 0) {
     const p = document.createElement("p");
     p.className = "empty";
-    p.textContent = `${type === "card" ? "単語帳" : "4択問題"}の問題集はまだありません。\n右上の「新規作成」から作れます。`;
     p.style.whiteSpace = "pre-line";
-    deckList.appendChild(p);
+    p.textContent = "カテゴリはまだありません。\n右上の「＋カテゴリ」から作れます。";
+    groupList.appendChild(p);
     return;
   }
 
-  for (const d of decks) {
-    const row = document.createElement("div");
-    row.className = "swipe";
-    row.innerHTML = `
-      <div class="swipe-actions">
-        <button type="button" class="gray">${ICON_EDIT}名前変更</button>
-        <button type="button" class="red">${ICON_TRASH}削除</button>
-      </div>
-      <button type="button" class="swipe-content deck-row">
-        <span class="texts"><span class="name"></span><span class="sub"></span></span>${ICON_CHEVRON}
-      </button>`;
-    row.querySelector(".name").textContent = d.name;
-    const date = shortDate(d.updatedAt);
-    row.querySelector(".sub").textContent = `${d.count ?? 0}${UNIT[d.type]}` + (date ? ` ・ ${date} 更新` : "");
+  for (const g of groups) {
+    const block = document.createElement("section");
+    block.className = "cat-block";
 
-    row.querySelector(".deck-row").addEventListener("click", () => {
-      location.href = `deck.html?id=${encodeURIComponent(d.id)}`;
-    });
-    row.querySelector(".gray").addEventListener("click", () => openDeckSheet(d));
-    row.querySelector(".red").addEventListener("click", () => removeDeck(d));
+    const head = document.createElement("div");
+    head.className = "cat-head";
+    head.innerHTML = `<span class="cat-name"></span><span class="cat-count"></span>`;
+    head.querySelector(".cat-name").textContent = g.name;
+    head.querySelector(".cat-count").textContent = `${g.decks.length}件`;
+    if (!g.virtual) {
+      const more = document.createElement("button");
+      more.type = "button";
+      more.className = "more-btn small";
+      more.setAttribute("aria-label", `${g.name}のメニュー`);
+      more.innerHTML = ICON_MORE;
+      more.addEventListener("click", () => groupMenu(g));
+      head.appendChild(more);
+    }
+    block.appendChild(head);
 
-    attachSwipe(row);
-    deckList.appendChild(row);
+    const list = document.createElement("div");
+    list.className = "group";
+    for (const d of g.decks) list.appendChild(deckRow(d));
+
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "add-row";
+    add.innerHTML = `${ICON_PLUS}<span>サブカテゴリを追加</span>`;
+    add.addEventListener("click", () => openEdit("deck", null, g.id));
+    list.appendChild(add);
+
+    block.appendChild(list);
+    groupList.appendChild(block);
   }
 }
 
-// ---------- 作成・名前変更 ----------
-function openDeckSheet(deck) {
-  editing = deck;
-  newType = type;
-  $("deckSheetTitle").textContent = deck ? "名前を変更" : "新しい問題集";
-  $("deckSave").textContent = deck ? "保存" : "作成";
-  $("deckName").value = deck ? deck.name : "";
-  $("deckTypeBlock").classList.toggle("hidden", !!deck);
-  setSeg($("deckTypeSeg"), newType);
-  showNameError("");
+function deckRow(d) {
+  const row = document.createElement("div");
+  row.className = "swipe";
+  row.innerHTML = `
+    <div class="swipe-actions">
+      <button type="button" class="gray">${ICON_EDIT}編集</button>
+      <button type="button" class="red">${ICON_TRASH}削除</button>
+    </div>
+    <button type="button" class="swipe-content deck-row">
+      <span class="texts"><span class="name"></span><span class="sub"></span></span>${ICON_CHEVRON}
+    </button>`;
+  row.querySelector(".name").textContent = d.name;
+  const date = shortDate(d.updatedAt);
+  row.querySelector(".sub").textContent = `${d.count ?? 0}${UNIT[d.type]}` + (date ? ` ・ ${date} 更新` : "");
+  row.querySelector(".deck-row").addEventListener("click", () => {
+    location.href = `deck.html?id=${encodeURIComponent(d.id)}`;
+  });
+  row.querySelector(".gray").addEventListener("click", () => openEdit("deck", d, d.groupId || UNGROUPED));
+  row.querySelector(".red").addEventListener("click", () => removeDeck(d));
+  attachSwipe(row);
+  return row;
+}
+
+async function groupMenu(g) {
+  const v = await actionSheet({
+    title: g.name,
+    actions: [
+      { label: "サブカテゴリを追加", value: "add" },
+      { label: "名前を変更", value: "rename" },
+      { label: "カテゴリを削除", value: "delete", danger: true }
+    ]
+  });
+  if (v === "add") openEdit("deck", null, g.id);
+  if (v === "rename") openEdit("group", g);
+  if (v === "delete") removeGroup(g);
+}
+
+// ---------- 作成・編集 ----------
+function openEdit(kind, target, groupId = UNGROUPED) {
+  editing = { kind, target, groupId };
+  const isGroup = kind === "group";
+  $("editTitle").textContent = isGroup
+    ? (target ? "カテゴリを編集" : "新しいカテゴリ")
+    : (target ? "サブカテゴリを編集" : "新しいサブカテゴリ");
+  $("editSave").textContent = target ? "保存" : "作成";
+  $("nameInput").value = target ? target.name : "";
+  $("nameInput").placeholder = isGroup ? "例：Salesforce" : "例：PD1 苦手まとめ";
+
+  // サブカテゴリは所属カテゴリを選べる
+  $("parentBlock").classList.toggle("hidden", isGroup);
+  if (!isGroup) {
+    const sel = $("parentSelect");
+    sel.innerHTML = "";
+    const real = groups.filter((g) => !g.virtual);
+    for (const g of real) sel.appendChild(new Option(g.name, g.id));
+    sel.appendChild(new Option("未分類", UNGROUPED));
+    sel.value = real.some((g) => g.id === groupId) ? groupId : UNGROUPED;
+  }
+  showError2("");
   openSheet(sheet);
 }
 
-function showNameError(text) {
-  $("deckNameError").textContent = text;
-  $("deckNameError").classList.toggle("hidden", !text);
-  $("deckNameBlock").classList.toggle("invalid", !!text);
+function showError2(text) {
+  $("editError").textContent = text;
+  $("editError").classList.toggle("hidden", !text);
+  $("nameBlock").classList.toggle("invalid", !!text);
 }
 
-async function saveDeck() {
-  if (saving) return;
-  const name = clean($("deckName").value);
-  if (!name) { showNameError("名前を入力してください"); return; }
+async function save() {
+  if (saving || !editing) return;
+  const name = clean($("nameInput").value);
+  if (!name) { showError2("名前を入力してください"); return; }
 
   saving = true;
-  $("deckSave").disabled = true;
+  $("editSave").disabled = true;
   try {
-    if (editing) {
-      await renameDeck(user.uid, editing.id, name);
+    const { kind, target } = editing;
+    if (kind === "group") {
+      if (target) await renameGroup(user.uid, target.id, name);
+      else await createGroup(user.uid, name, type);
       closeSheet(sheet);
-      toast("名前を変更しました");
+      toast(target ? "カテゴリを変更しました" : "カテゴリを作成しました");
       await load();
     } else {
-      const id = await createDeck(user.uid, name, newType);
-      closeSheet(sheet);
-      location.href = `deck.html?id=${encodeURIComponent(id)}`;
+      const groupId = $("parentSelect").value;
+      if (target) {
+        await updateDeck(user.uid, target.id, { name, groupId });
+        closeSheet(sheet);
+        toast("サブカテゴリを変更しました");
+        await load();
+      } else {
+        const id = await createDeck(user.uid, name, type, groupId);
+        closeSheet(sheet);
+        location.href = `deck.html?id=${encodeURIComponent(id)}`;
+      }
     }
   } catch (err) {
-    showNameError("保存できませんでした：" + err.message);
+    showError2("保存できませんでした：" + err.message);
   } finally {
     saving = false;
-    $("deckSave").disabled = false;
+    $("editSave").disabled = false;
   }
 }
 
@@ -154,11 +220,30 @@ async function removeDeck(d) {
   const ok = await confirmSheet({
     title: `「${d.name}」を削除しますか？`,
     message: `${d.count ?? 0}${UNIT[d.type]}と、その学習記録・栞もすべて削除されます。この操作は取り消せません。`,
-    okLabel: "問題集を削除"
+    okLabel: "サブカテゴリを削除"
   });
   if (!ok) return;
   try {
     await deleteDeck(user.uid, d.id);
+    toast("削除しました");
+    await load();
+  } catch (err) {
+    showError(err);
+  }
+}
+
+async function removeGroup(g) {
+  const total = g.decks.reduce((n, d) => n + (d.count || 0), 0);
+  const ok = await confirmSheet({
+    title: `「${g.name}」を削除しますか？`,
+    message: g.decks.length
+      ? `中のサブカテゴリ${g.decks.length}件（${total}${UNIT[type]}）と、その学習記録・栞もすべて削除されます。この操作は取り消せません。`
+      : "この操作は取り消せません。",
+    okLabel: "カテゴリを削除"
+  });
+  if (!ok) return;
+  try {
+    await deleteGroup(user.uid, g.id, type);
     toast("削除しました");
     await load();
   } catch (err) {
