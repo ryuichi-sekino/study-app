@@ -2,6 +2,7 @@ import { db } from "./firebase.js";
 import { requireLogin } from "./guard.js";
 import { getProgressMap, keyOf, saveSession, shuffle } from "./store.js";
 import { listDecks, listGroups, groupDecks, migrateSharedOnce } from "./mystore.js";
+import { ownerOf, withOwner, setupOwnerPicker } from "./admin.js";
 import {
   collection, getDocs
 } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
@@ -16,6 +17,7 @@ const shuffleEl = $("shuffle");
 const mode = new URLSearchParams(location.search).get("mode") === "quiz" ? "quiz" : "card";
 const unit = mode === "card" ? "枚" : "問";
 let user = null;
+let owner = null;          // 表示している問題の持ち主（通常は自分。管理者は他の人も選べる）
 let cats = new Map();       // catId → サブカテゴリの情報
 let groups = [];            // カテゴリ（decks にサブカテゴリ）
 const preselect = new URLSearchParams(location.search).get("cat"); // 最初から選んでおくカテゴリ
@@ -51,10 +53,14 @@ async function main() {
   startBtn.addEventListener("click", start);
 
   user = await requireLogin();
-  await migrateSharedOnce(user.uid);   // 以前のExcel取り込み分があれば、初回だけ問題集へ移す
+  owner = ownerOf(user);
+  $("manageLink").href = withOwner(`my.html?type=${mode}`, user, owner);
+  setupOwnerPicker($("ownerBar"), user, owner);
+  if (owner === user.uid) await migrateSharedOnce(user.uid);   // 以前のExcel取り込み分があれば、初回だけ移す
+  // 問題は持ち主のもの、学習記録はいつも自分のもの
   const [myGroups, myDecks, prog] = await Promise.all([
-    listGroups(user.uid, mode),
-    listDecks(user.uid, mode),
+    listGroups(owner, mode),
+    listDecks(owner, mode),
     getProgressMap(user.uid)
   ]);
   progress = prog;
@@ -90,6 +96,9 @@ function statsOf(catId) {
   return { total, rate: total ? Math.round((correct / total) * 100) : null, review, marked };
 }
 
+const ICON_DOWN = '<svg class="cat-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>';
+
+// カテゴリをタップするとサブカテゴリが開く（アコーディオン）
 function renderCategories() {
   catList.innerHTML = "";
   const shown = groups
@@ -101,48 +110,71 @@ function renderCategories() {
     box.className = "group";
     const inner = document.createElement("div");
     inner.className = "empty";
-    inner.innerHTML = `問題がまだありません。<br>カテゴリを作って、間違えた問題や<br>覚えたい単語を追加していきましょう。`;
-    const a = document.createElement("a");
-    a.className = "btn btn-primary btn-small";
-    a.style.marginTop = "14px";
-    a.href = `my.html?type=${mode}`;
-    a.textContent = "カテゴリを作る";
-    inner.appendChild(a);
+    if (owner !== user.uid) {
+      inner.textContent = "このユーザーの問題はまだありません。";
+    } else {
+      inner.innerHTML = `問題がまだありません。<br>カテゴリを作って、間違えた問題や<br>覚えたい単語を追加していきましょう。`;
+      const a = document.createElement("a");
+      a.className = "btn btn-primary btn-small";
+      a.style.marginTop = "14px";
+      a.href = `my.html?type=${mode}`;
+      a.textContent = "カテゴリを作る";
+      inner.appendChild(a);
+    }
     box.appendChild(inner);
     catList.appendChild(box);
     return;
   }
 
-  // 最初に選んでおくサブカテゴリ（指定がなければ先頭）
-  const first = (preselect && cats.has(preselect)) ? preselect : shown[0].decks[0].id;
+  // 最初から開いておくカテゴリ：指定されたサブカテゴリのカテゴリ（カテゴリが1つだけならそれ）
+  const pre = preselect && cats.has(preselect) ? preselect : null;
 
   for (const g of shown) {
+    const open = pre ? g.decks.some((d) => d.id === pre) : shown.length === 1;
     const block = document.createElement("section");
-    block.className = "cat-block";
-    const head = document.createElement("div");
-    head.className = "cat-head";
-    head.innerHTML = `<span class="cat-name"></span><button type="button" class="cat-toggle">すべて選択</button>`;
-    head.querySelector(".cat-name").textContent = g.name;
-    const list = document.createElement("div");
-    list.className = "group";
-    g.decks.forEach((d) => list.appendChild(makeRow(d.id, d, d.id === first)));
+    block.className = "acc group" + (open ? " open" : "");
 
-    const toggle = head.querySelector(".cat-toggle");
+    const head = document.createElement("button");
+    head.type = "button";
+    head.className = "acc-head";
+    head.setAttribute("aria-expanded", String(open));
+    head.innerHTML = `<span class="texts"><span class="name"></span><span class="caption"></span></span><span class="acc-badge hidden"></span>${ICON_DOWN}`;
+    head.querySelector(".name").textContent = g.name;
+    const total = g.decks.reduce((n, d) => n + (d.count || 0), 0);
+    head.querySelector(".caption").textContent = `サブカテゴリ ${g.decks.length} ・ ${total}${unit}`;
+
+    const body = document.createElement("div");
+    body.className = "acc-body";
+    const tools = document.createElement("div");
+    tools.className = "acc-tools";
+    tools.innerHTML = `<button type="button" class="cat-toggle">すべて選択</button>`;
+    body.appendChild(tools);
+    g.decks.forEach((d) => body.appendChild(makeRow(d.id, d, d.id === pre)));
+
+    const toggle = tools.querySelector(".cat-toggle");
+    const badge = head.querySelector(".acc-badge");
     const sync = () => {
-      const boxes = [...list.querySelectorAll("input")];
-      toggle.textContent = boxes.every((b) => b.checked) ? "選択を解除" : "すべて選択";
+      const boxes = [...body.querySelectorAll("input")];
+      const n = boxes.filter((b) => b.checked).length;
+      toggle.textContent = n === boxes.length ? "選択を解除" : "すべて選択";
+      badge.textContent = `${n}件選択`;
+      badge.classList.toggle("hidden", n === 0);
     };
     toggle.addEventListener("click", () => {
-      const boxes = [...list.querySelectorAll("input")];
+      const boxes = [...body.querySelectorAll("input")];
       const all = boxes.every((b) => b.checked);
       boxes.forEach((b) => { b.checked = !all; });
       sync();
       updateStart();
     });
-    list.addEventListener("change", sync);
+    body.addEventListener("change", sync);
+    head.addEventListener("click", () => {
+      const isOpen = block.classList.toggle("open");
+      head.setAttribute("aria-expanded", String(isOpen));
+    });
     sync();
 
-    block.append(head, list);
+    block.append(head, body);
     catList.appendChild(block);
   }
 }
@@ -204,6 +236,10 @@ function availableCount(selected) {
 function updateStart() {
   message.textContent = "";
   const selected = selectedCats();
+  // 出題方法とスタートは、サブカテゴリを選んでから表示
+  const any = selected.length > 0;
+  $("settingsBox").classList.toggle("hidden", !any);
+  startBtn.classList.toggle("hidden", !any);
   const avail = availableCount(selected);
   const n = limit === "all" ? avail : Math.min(avail, Number(limit));
 
@@ -217,8 +253,8 @@ function updateStart() {
   }
   startBtn.disabled = selected.length === 0 || n === 0;
 
-  if (selected.length === 0 && cats.size) message.textContent = "サブカテゴリを1つ以上選んでください";
-  else if (n === 0 && filter === "review") message.textContent = "復習する問題はありません";
+  if (!any) return;
+  if (n === 0 && filter === "review") message.textContent = "復習する問題はありません";
   else if (n === 0 && filter === "marked") message.textContent = "栞をつけた問題はありません";
 }
 
@@ -234,7 +270,7 @@ async function start() {
     const pools = {}; // 4択の誤答自動生成用（カテゴリ内の全正解）
 
     for (const catId of selected) {
-      const itemsRef = collection(db, "users", user.uid, "myCategories", catId, "items");
+      const itemsRef = collection(db, "users", owner, "myCategories", catId, "items");
       const snap = await getDocs(itemsRef);
       const list = [];
       snap.forEach((d) => {

@@ -28,6 +28,12 @@
       <h1 id="title" class="large-title">出題設定</h1>
     </header>
 
+    <div id="ownerBar" class="owner-bar hidden">
+      <label for="ownerSelect">表示するユーザー（管理者）</label>
+      <select id="ownerSelect"></select>
+      <p class="owner-note"></p>
+    </div>
+
     <div style="display:flex;align-items:flex-end;justify-content:space-between;margin:8px 4px -8px;">
       <p class="section-label" style="margin:0;">カテゴリ</p>
       <a id="manageLink" href="my.html" style="font-size:13px;font-weight:700;color:var(--orange);text-decoration:none;">カテゴリ・問題を編集</a>
@@ -36,7 +42,8 @@
       <div class="group"><p class="sub" style="padding:18px 16px;">読み込み中…</p></div>
     </div>
 
-    <p class="section-label" style="margin-top:12px;">出題方法</p>
+    <div id="settingsBox" class="settings-box hidden">
+    <p class="section-label" style="margin:12px 4px 0;">出題方法</p>
     <div class="card" style="padding:14px 16px;display:flex;flex-direction:column;gap:14px;">
       <div id="filterSeg" class="seg" role="radiogroup" aria-label="出題範囲">
         <button type="button" role="radio" aria-checked="true" data-value="all">すべて</button>
@@ -69,16 +76,13 @@
         <span class="switch" aria-hidden="true"></span>
       </label>
     </div>
+    </div>
 
     <p id="message" class="error" role="alert"></p>
     <div class="fish-space" aria-hidden="true"></div>
-    <button id="startBtn" class="btn btn-primary push-bottom" type="button" disabled>スタート</button>
+    <button id="startBtn" class="btn btn-primary push-bottom hidden" type="button" disabled>スタート</button>
   </main>
 
   <script type="module" src="js/setup.js"></script>
-  <script>
-    const m = new URLSearchParams(location.search).get("mode") === "quiz" ? "quiz" : "card";
-    document.getElementById("manageLink").href = "my.html?type=" + m;
-  </script>
 </body>
 </html>

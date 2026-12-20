@@ -8,6 +8,10 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
+    // 他のユーザーの問題を閲覧できる管理者（メールアドレスで判定）
+    function isViewer() {
+      return signedIn() && request.auth.token.email == "ryu1mt01@gmail.com";
+    }
 
     // 管理者の一覧（本人が自分の分だけ読める。アプリからは書き込み不可）
     match /admins/{uid} {
@@ -25,9 +29,11 @@ service cloud.firestore {
       }
     }
 
-    // 利用者ごとのデータ（学習記録・マイ問題集）。本人だけ読み書きできる
+    // 利用者ごとのデータ（ユーザー情報・学習記録・問題）。本人だけ読み書きできる
+    // 管理者（isViewer）は全員分を閲覧だけできる（書き込みは不可）
     match /users/{userId}/{document=**} {
       allow read, write: if signedIn() && request.auth.uid == userId;
+      allow read: if isViewer();
     }
   }
 }

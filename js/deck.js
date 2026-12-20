@@ -8,6 +8,7 @@ import {
 import {
   openSheet, closeSheet, setupSheet, confirmSheet, attachSwipe, closeSwipe, setupMenu, toast
 } from "./ui.js";
+import { ownerOf, withOwner, listUsers } from "./admin.js";
 import * as XLSX from "https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs";
 
 const $ = (id) => document.getElementById(id);
@@ -24,6 +25,8 @@ const ICON_CHECK = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" 
 // ---------- 状態（先に定義） ----------
 const deckId = new URLSearchParams(location.search).get("id") || "";
 let user = null;
+let owner = null;         // 持ち主（管理者は他の人の問題も見られる）
+let readOnly = false;     // 他の人の問題は閲覧のみ
 let deck = null;
 let items = [];
 let progress = new Map();
@@ -80,13 +83,16 @@ async function main() {
   setupSheet(renameSheet);
 
   user = await requireLogin();
-  deck = await getDeck(user.uid, deckId);
+  owner = ownerOf(user);
+  readOnly = owner !== user.uid;
+  deck = await getDeck(owner, deckId);
   if (!deck) {
     alert("サブカテゴリが見つかりません");
     location.replace("my.html");
     return;
   }
-  $("backLink").href = `my.html?type=${deck.type}`;
+  $("backLink").href = withOwner(`my.html?type=${deck.type}`, user, owner);
+  if (readOnly) setupReadOnly();
   $("cardForm").classList.toggle("hidden", deck.type !== "card");
   $("quizForm").classList.toggle("hidden", deck.type !== "quiz");
 
@@ -95,7 +101,7 @@ async function main() {
 
 // ---------- 読み込み・表示 ----------
 async function load() {
-  const [list, prog] = await Promise.all([listItems(user.uid, deckId), getProgressMap(user.uid)]);
+  const [list, prog] = await Promise.all([listItems(owner, deckId), getProgressMap(user.uid)]);
   items = list;
   progress = prog;
   deck.count = items.length;
@@ -109,7 +115,7 @@ function renderHeader() {
   $("deckInfo").textContent = `${deck.type === "card" ? "単語帳" : "4択"} ・ ${items.length}${unit()}`;
 
   const study = $("studyBtn");
-  study.href = `setup.html?mode=${deck.type}&cat=${encodeURIComponent(deckId)}`;
+  study.href = withOwner(`setup.html?mode=${deck.type}&cat=${encodeURIComponent(deckId)}`, user, owner);
   study.classList.toggle("hidden", items.length === 0 || selectMode);
 }
 
@@ -120,7 +126,7 @@ function progressOf(it) {
 function renderList() {
   itemList.innerHTML = "";
   itemList.classList.toggle("select-mode", selectMode);
-  $("hint").classList.toggle("hidden", items.length === 0 || selectMode);
+  $("hint").classList.toggle("hidden", readOnly || items.length === 0 || selectMode);
 
   if (items.length === 0) {
     const p = document.createElement("p");
@@ -160,6 +166,7 @@ function renderList() {
     }
 
     rowBtn.addEventListener("click", () => openItemSheet(it));
+    if (readOnly) { itemList.appendChild(rowBtn); continue; }
     const wrap = document.createElement("div");
     wrap.className = "swipe";
     wrap.innerHTML = `<div class="swipe-actions"><button type="button" class="red">${ICON_TRASH}削除</button></div>`;
@@ -386,7 +393,33 @@ function openItemSheet(it) {
   fillForm(it);
   showErrors({});
   dirty = false;
+  if (readOnly) applyViewMode();
   openSheet(itemSheet);
+}
+
+// ---------- 閲覧のみ（管理者が他の人の問題を見るとき） ----------
+function setupReadOnly() {
+  ["newBtn", "mRename", "mSelect", "mDelete"].forEach((id) => $(id).classList.add("hidden"));
+  $("menu").querySelector(".sep")?.classList.add("hidden");
+  const note = $("readonlyNote");
+  note.textContent = "このユーザーの問題を閲覧しています（編集はできません）";
+  note.classList.remove("hidden");
+  listUsers().then((us) => {
+    const email = us.find((u) => u.uid === owner)?.email;
+    if (email) note.textContent = `${email} の問題を閲覧しています（編集はできません）`;
+  }).catch(() => {});
+}
+
+function applyViewMode() {
+  const word = deck.type === "card" ? "単語" : "問題";
+  $("itemSheetTitle").textContent = `${word}を表示`;
+  $("itemCancel").textContent = "閉じる";
+  ["itemSave", "itemDelete", "continueRow", "addChoiceBtn"].forEach((id) => $(id).classList.add("hidden"));
+  itemSheet.querySelectorAll("input, textarea").forEach((el) => { el.readOnly = true; el.placeholder = ""; });
+  itemSheet.querySelectorAll(".del-choice").forEach((el) => el.classList.add("hidden"));
+  itemSheet.querySelectorAll(".dot-toggle").forEach((el) => { el.disabled = true; });
+  $("itemNote").textContent = $("itemNote").textContent.split("\n")[0];
+  itemSheet.querySelectorAll("[data-autofocus]").forEach((el) => el.blur());
 }
 
 async function cancelItemSheet() {

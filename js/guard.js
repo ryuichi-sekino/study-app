@@ -1,6 +1,6 @@
 import { auth, db } from "./firebase.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
-import { doc, getDoc } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
+import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
 
 // ---------- 操作がない時間が続いたら自動でログアウト ----------
 export const IDLE_LIMIT_MS = 60 * 60 * 1000;   // 1時間
@@ -46,6 +46,16 @@ async function expire() {
   location.replace("index.html?expired=1");
 }
 
+// 管理者のユーザー一覧用に、自分のメールアドレスを users/{uid} に登録（起動ごとに1回・裏で実行）
+function registerProfile(user) {
+  try {
+    if (sessionStorage.getItem("profileSaved") === user.uid) return;
+    sessionStorage.setItem("profileSaved", user.uid);
+  } catch { /* 何もしない */ }
+  setDoc(doc(db, "users", user.uid), { email: user.email || "", lastLoginAt: serverTimestamp() }, { merge: true })
+    .catch((err) => console.warn("ユーザー情報を保存できませんでした", err));
+}
+
 // 未ログインならログイン画面へ戻す
 export function requireLogin() {
   return new Promise((resolve) => {
@@ -58,6 +68,7 @@ export function requireLogin() {
       if (isExpired()) { expire(); return; }
       markActive();
       watchIdle();
+      registerProfile(user);
       resolve(user);
     });
   });

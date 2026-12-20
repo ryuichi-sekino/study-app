@@ -6,6 +6,7 @@ import {
   listGroups, createGroup, renameGroup, deleteGroup, groupDecks, UNGROUPED,
   listDecks, createDeck, updateDeck, deleteDeck, clean, migrateSharedOnce
 } from "./mystore.js";
+import { ownerOf, withOwner, setupOwnerPicker, listUsers } from "./admin.js";
 import { openSheet, closeSheet, setupSheet, confirmSheet, actionSheet, attachSwipe, toast, shortDate } from "./ui.js";
 
 const $ = (id) => document.getElementById(id);
@@ -25,6 +26,8 @@ const params = new URLSearchParams(location.search);
 const type = params.get("type") === "quiz" ? "quiz" : "card";
 const typeName = type === "card" ? "単語帳" : "4択問題";
 let user = null;
+let owner = null;       // 表示している持ち主（管理者は他の人も選べる）
+let readOnly = false;   // 他の人の問題は閲覧のみ
 let groups = [];        // カテゴリ（それぞれ decks にサブカテゴリ）
 let editing = null;     // { kind: "group" | "deck", target: 既存 or null, groupId }
 let saving = false;
@@ -49,7 +52,21 @@ async function main() {
   setupSheet(sheet);
 
   user = await requireLogin();
-  const moved = await migrateSharedOnce(user.uid);   // 以前のExcel取り込み分を初回だけ移す
+  owner = ownerOf(user);
+  readOnly = owner !== user.uid;
+  $("backLink").href = withOwner(`setup.html?mode=${type}`, user, owner);
+  setupOwnerPicker($("ownerBar"), user, owner);
+  if (readOnly) {
+    $("newBtn").classList.add("hidden");
+    const note = $("readonlyNote");
+    note.textContent = "このユーザーの問題を閲覧しています（編集はできません）";
+    note.classList.remove("hidden");
+    listUsers().then((us) => {
+      const email = us.find((u) => u.uid === owner)?.email;
+      if (email) note.textContent = `${email} の問題を閲覧しています（編集はできません）`;
+    }).catch(() => {});
+  }
+  const moved = readOnly ? 0 : await migrateSharedOnce(user.uid);   // 以前のExcel取り込み分を初回だけ移す
   await load();
   if (moved) toast(`以前の問題（${moved}件）を移しました`);
 }
@@ -57,20 +74,20 @@ async function main() {
 // ---------- 一覧 ----------
 async function load() {
   message.textContent = "";
-  const [g, d] = await Promise.all([listGroups(user.uid, type), listDecks(user.uid, type)]);
+  const [g, d] = await Promise.all([listGroups(owner, type), listDecks(owner, type)]);
   groups = groupDecks(g, d);
   render();
 }
 
 function render() {
   groupList.innerHTML = "";
-  $("hint").classList.toggle("hidden", !groups.some((g) => g.decks.length));
+  $("hint").classList.toggle("hidden", readOnly || !groups.some((g) => g.decks.length));
 
   if (groups.length === 0) {
     const p = document.createElement("p");
     p.className = "empty";
     p.style.whiteSpace = "pre-line";
-    p.textContent = "カテゴリはまだありません。\n右上の「＋カテゴリ」から作れます。";
+    p.textContent = readOnly ? "このユーザーのカテゴリはまだありません。" : "カテゴリはまだありません。\n右上の「＋カテゴリ」から作れます。";
     groupList.appendChild(p);
     return;
   }
@@ -84,7 +101,7 @@ function render() {
     head.innerHTML = `<span class="cat-name"></span><span class="cat-count"></span>`;
     head.querySelector(".cat-name").textContent = g.name;
     head.querySelector(".cat-count").textContent = `${g.decks.length}件`;
-    if (!g.virtual) {
+    if (!g.virtual && !readOnly) {
       const more = document.createElement("button");
       more.type = "button";
       more.className = "more-btn small";
@@ -99,12 +116,14 @@ function render() {
     list.className = "group";
     for (const d of g.decks) list.appendChild(deckRow(d));
 
-    const add = document.createElement("button");
-    add.type = "button";
-    add.className = "add-row";
-    add.innerHTML = `${ICON_PLUS}<span>サブカテゴリを追加</span>`;
-    add.addEventListener("click", () => openEdit("deck", null, g.id));
-    list.appendChild(add);
+    if (!readOnly) {
+      const add = document.createElement("button");
+      add.type = "button";
+      add.className = "add-row";
+      add.innerHTML = `${ICON_PLUS}<span>サブカテゴリを追加</span>`;
+      add.addEventListener("click", () => openEdit("deck", null, g.id));
+      list.appendChild(add);
+    }
 
     block.appendChild(list);
     groupList.appendChild(block);
@@ -126,8 +145,9 @@ function deckRow(d) {
   const date = shortDate(d.updatedAt);
   row.querySelector(".sub").textContent = `${d.count ?? 0}${UNIT[d.type]}` + (date ? ` ・ ${date} 更新` : "");
   row.querySelector(".deck-row").addEventListener("click", () => {
-    location.href = `deck.html?id=${encodeURIComponent(d.id)}`;
+    location.href = withOwner(`deck.html?id=${encodeURIComponent(d.id)}`, user, owner);
   });
+  if (readOnly) { row.querySelector(".swipe-actions").remove(); return row; }
   row.querySelector(".gray").addEventListener("click", () => openEdit("deck", d, d.groupId || UNGROUPED));
   row.querySelector(".red").addEventListener("click", () => removeDeck(d));
   attachSwipe(row);
