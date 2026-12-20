@@ -4,7 +4,7 @@
 //  - HTML / CSS / JS：最新を取りに行き、通信が遅い・圏外のときは保存分を表示
 //  ※ ログインや学習記録の通信（Firebase）には関与しません
 // =========================================================
-const VERSION = "v3";
+const VERSION = "v4";
 const STATIC = `static-${VERSION}`;
 const PAGES = `pages-${VERSION}`;
 

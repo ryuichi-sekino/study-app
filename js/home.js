@@ -9,7 +9,6 @@ async function main() {
   const user = await requireLogin();
 
   $("userEmail").textContent = user.email;
-  $("today").textContent = new Date().toLocaleDateString("ja-JP", { month: "long", day: "numeric", weekday: "short" });
   $("accountBtn").addEventListener("click", async () => {
     if (confirm("ログアウトしますか？")) await logout();
   });
